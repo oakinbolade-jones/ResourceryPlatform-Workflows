@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using ResourceryPlatformWorkflow.Workflow.Permissions;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
 
 namespace ResourceryPlatformWorkflow.Workflow.Transcriptions;
@@ -34,7 +35,7 @@ public class TranscriptionAppService(
 
     [AllowAnonymous]
     //[Authorize(WorkflowPermissions.Transcriptions.List)]
-    public async Task<List<TranscriptionDto>> GetListAsync()
+    public async Task<List<TranscriptionDto>> GetAllAsync()
     {
         var queryable = await _transcriptionRepository.GetQueryableAsync();
         var transcriptions = await AsyncExecuter.ToListAsync(
@@ -366,5 +367,110 @@ public class TranscriptionAppService(
         );
 
         return normalized;
+    }
+
+    public async Task<PagedResultDto<TranscriptionDto>> GetListAsync(GetTranscriptionListInput input)
+    {
+        Check.NotNull(input, nameof(input));
+
+        var queryable = await _transcriptionRepository.GetQueryableAsync();
+
+        if (!string.IsNullOrWhiteSpace(input.Title))
+        {
+            var title = input.Title.Trim();
+            queryable = queryable.Where(x => x.Title != null && x.Title.Contains(title));
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.DateFrom)
+            && DateTime.TryParse(input.DateFrom, out var dateFrom))
+        {
+            var start = dateFrom.Date;
+            queryable = queryable.Where(x => x.DateOfTranscription >= start);
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.DateTo)
+            && DateTime.TryParse(input.DateTo, out var dateTo))
+        {
+            var end = dateTo.Date.AddDays(1);
+            queryable = queryable.Where(x => x.DateOfTranscription < end);
+        }
+
+        var totalCount = await AsyncExecuter.CountAsync(queryable);
+        var skipCount = Math.Max(input.SkipCount, 0);
+        var maxResultCount = input.MaxResultCount <= 0 ? 10 : Math.Min(input.MaxResultCount, 100);
+
+        var transcriptions = await AsyncExecuter.ToListAsync(
+            queryable
+                .OrderByDescending(x => x.CreationTime)
+                .Skip(skipCount)
+                .Take(maxResultCount)
+                .Select(x => new
+                {
+                    Id = x.Id,
+                    Title = x.Title,
+                    Description = x.Description,
+                    IsPublic = x.IsPublic,
+                    PublishedToWebCast = x.PublishedToWebCast,
+                    DateOfTranscription = x.DateOfTranscription,
+                    EventDate = x.EventDate,
+                    MediaFile = x.MediaFile,
+                    Language = x.Language,
+                    InputeFormat = x.InputeFormat,
+                    Status = x.Status,
+                    InputSource = x.InputSource,
+                    SourceReferenceId = x.SourceReferenceId,
+                    DocumentExtension = x.DocumentExtension,
+                    Transcript = x.Transcript,
+                    LinkJson = x.LinkJson,
+                    LinkSrt = x.LinkSrt,
+                    LinkHtml = x.LinkHtml,
+                    LinkTxt = x.LinkTxt,
+                    LinkDocx = x.LinkDocx,
+                    LinkVerbatimDocx = x.LinkVerbatimDocx,
+                    CreationTime = x.CreationTime,
+                    CreatorId = x.CreatorId,
+                    LastModificationTime = x.LastModificationTime,
+                    LastModifierId = x.LastModifierId,
+                    IsDeleted = x.IsDeleted,
+                    DeleterId = x.DeleterId,
+                    DeletionTime = x.DeletionTime,
+                })
+        );
+
+        var items = transcriptions.Select(x => new TranscriptionDto
+        {
+            Id = x.Id,
+            Title = x.Title,
+            Description = x.Description,
+            IsPublic = x.IsPublic,
+            PublishedToWebCast = x.PublishedToWebCast,
+            DateOfTranscription = x.DateOfTranscription,
+            EventDate = x.EventDate,
+            MediaFile = x.MediaFile,
+            Language = x.Language,
+            InputeFormat = x.InputeFormat,
+            Status = x.Status,
+            InputSource = x.InputSource,
+            SourceReferenceId = x.SourceReferenceId,
+            DocumentData = null,
+            DocumentExtension = x.DocumentExtension,
+            Transcript = x.Transcript,
+            LinkJson = x.LinkJson,
+            LinkSrt = x.LinkSrt,
+            LinkHtml = x.LinkHtml,
+            LinkToVideo = DeriveLinkToVideo(null, x.LinkJson, x.LinkHtml),
+            LinkTxt = x.LinkTxt,
+            LinkDocx = x.LinkDocx,
+            LinkVerbatimDocx = x.LinkVerbatimDocx,
+            CreationTime = x.CreationTime,
+            CreatorId = x.CreatorId,
+            LastModificationTime = x.LastModificationTime,
+            LastModifierId = x.LastModifierId,
+            IsDeleted = x.IsDeleted,
+            DeleterId = x.DeleterId,
+            DeletionTime = x.DeletionTime
+        }).ToList();
+
+        return new PagedResultDto<TranscriptionDto>(totalCount, items);
     }
 }

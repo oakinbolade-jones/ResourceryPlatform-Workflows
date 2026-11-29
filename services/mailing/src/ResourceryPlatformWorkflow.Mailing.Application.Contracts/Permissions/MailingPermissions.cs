@@ -6,12 +6,12 @@ public class MailingPermissions
 {
     public const string GroupName = "Mailing";
 
-    public static class Issues
+    public static class Mails
     {
-        public const string Default = GroupName + ".Issues";
-        public const string Create = Default + ".Create";
-        public const string Update = Default + ".Update";
-        public const string Delete = Default + ".Delete";
+        public const string Default = GroupName + ".Mail";
+
+      public const string SendMail = GroupName + ".SendMail";
+        
     }
 
     public static string[] GetAll()

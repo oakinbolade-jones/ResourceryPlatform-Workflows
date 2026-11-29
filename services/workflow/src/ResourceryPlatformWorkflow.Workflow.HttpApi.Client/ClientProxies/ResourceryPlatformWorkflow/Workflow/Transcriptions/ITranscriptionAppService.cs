@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Application.Dtos;
 
 // ReSharper disable once CheckNamespace
 namespace ResourceryPlatformWorkflow.Workflow.Transcriptions;
@@ -11,7 +12,7 @@ public interface ITranscriptionAppService : IApplicationService
 {
     Task<TranscriptionDto> GetAsync(Guid id);
 
-    Task<List<TranscriptionDto>> GetListAsync();
+    Task<PagedResultDto<TranscriptionDto>> GetListAsync(GetTranscriptionListInput input);
 
     Task<TranscriptionDto> CreateAsync(CreateUpdateTranscriptionDto input);
 

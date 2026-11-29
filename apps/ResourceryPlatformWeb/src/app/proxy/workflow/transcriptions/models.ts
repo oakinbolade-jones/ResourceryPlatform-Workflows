@@ -69,3 +69,12 @@ export interface TranscriptionDto extends FullAuditedEntityDto<string> {
   linkDocx?: string;
   linkVerbatimDocx?: string;
 }
+
+export interface GetTranscriptionListInput {
+  skipCount: number;
+  maxResultCount: number;
+  sorting?: string;
+  title?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}

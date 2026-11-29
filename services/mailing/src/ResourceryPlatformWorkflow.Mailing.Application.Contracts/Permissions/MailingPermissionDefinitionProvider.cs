@@ -13,21 +13,14 @@ public class MailingPermissionDefinitionProvider : PermissionDefinitionProvider
             L("Permission:Mailing")
         );
         var projectsPermissions = projectsGroup.AddPermission(
-            MailingPermissions.Issues.Default,
-            L("Permission:Mailing:Issues")
+            MailingPermissions.Mails.Default,
+            L("Permission:Mailing.Mail")
         );
         projectsPermissions.AddChild(
-            MailingPermissions.Issues.Create,
-            L("Permission:Mailing:Issues:Create")
+            MailingPermissions.Mails.SendMail,
+            L("Permission:Mailing:SendMail")
         );
-        projectsPermissions.AddChild(
-            MailingPermissions.Issues.Update,
-            L("Permission:Mailing:Issues:Update")
-        );
-        projectsPermissions.AddChild(
-            MailingPermissions.Issues.Delete,
-            L("Permission:Mailing:Issues:Delete")
-        );
+     
     }
 
     private static LocalizableString L(string name)

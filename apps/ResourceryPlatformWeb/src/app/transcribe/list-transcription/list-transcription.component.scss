@@ -149,6 +149,90 @@
     z-index: 1060;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   }
+
+  .pagination-footer {
+    width: 100%;
+
+    .page-size-control {
+      flex: 0 0 auto;
+
+      .form-select {
+        width: 78px;
+        min-width: 78px;
+      }
+
+      label {
+        white-space: nowrap;
+      }
+    }
+
+    .pagination-summary {
+      white-space: nowrap;
+    }
+
+    nav {
+      flex: 0 0 auto;
+
+      .pagination {
+        flex-wrap: nowrap;
+      }
+
+      .page-link {
+        white-space: nowrap;
+        color: #198754;
+        border-color: #198754;
+        transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease,
+          box-shadow 0.15s ease;
+
+        &:hover:not(:disabled) {
+          color: #fff;
+          background-color: #198754;
+          border-color: #198754;
+        }
+
+        &:focus {
+          box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.25);
+        }
+
+        &:disabled,
+        &.disabled {
+          color: #6c757d;
+          border-color: #dee2e6;
+        }
+      }
+
+      .active>.page-link,
+      .page-link.active {
+        z-index: 3;
+        color: #fff;
+        background-color: #198754;
+        border-color: #198754;
+        box-shadow: 0 0.35rem 0.75rem rgba(25, 135, 84, 0.45);
+      }
+
+      .page-item:not(.active) .page-link:hover:not(:disabled) {
+        color: #fff;
+        background-color: #198754;
+        border-color: #198754;
+      }
+    }
+
+    @media (min-width: 768px) {
+      flex-wrap: nowrap;
+    }
+
+    @media (max-width: 767.98px) {
+      align-items: flex-start !important;
+
+      nav {
+        width: 100%;
+
+        .pagination {
+          justify-content: flex-start;
+        }
+      }
+    }
+  }
 }
 
 .modal-backdrop {
