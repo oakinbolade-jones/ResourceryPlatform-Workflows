@@ -4,5 +4,5 @@ public class MailingRemoteServiceConsts
 {
     public const string RemoteServiceName = "Mailing";
 
-    public const string ModuleName = "projects";
+    public const string ModuleName = "mailing";
 }

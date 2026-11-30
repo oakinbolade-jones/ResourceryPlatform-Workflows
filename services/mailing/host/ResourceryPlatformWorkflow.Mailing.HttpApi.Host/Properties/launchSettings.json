@@ -5,17 +5,17 @@
             "commandName": "Project",
             "launchBrowser": true,
             "environmentVariables": {
-                "ASPNETCORE_ENVIRONMENT": "Development"
+                "ASPNETCORE_ENVIRONMENT": "Staging"
             },
-            "applicationUrl": "https://localhost:7004"
+            "applicationUrl": "https://localhost:7005"
         },
         "ResourceryPlatformWorkflow.Mailing.Host": {
             "commandName": "Project",
             "launchBrowser": true,
             "environmentVariables": {
-                "ASPNETCORE_ENVIRONMENT": "Development"
+                "ASPNETCORE_ENVIRONMENT": "Staging"
             },
-            "applicationUrl": "https://localhost:7004"
+            "applicationUrl": "https://localhost:7005"
         },
         "Docker": {
             "commandName": "Docker",

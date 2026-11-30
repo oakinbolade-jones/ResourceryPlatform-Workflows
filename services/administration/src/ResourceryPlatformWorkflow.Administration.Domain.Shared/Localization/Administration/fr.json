@@ -1881,12 +1881,6 @@
         "Transcription:RowsPerPageLabel": "Lignes par page",
         "Transcription:RowsPerPageHint": "Sélectionnez le nombre de lignes à afficher par page dans la liste des transcriptions.",
         "Transcription:PageNavigationLabel": "Navigation entre les pages",
-        "Transcription:PageNavigationHint": "Utilisez les commandes de navigation pour parcourir les pages de la liste des transcriptions.",
- "Transcription:DateFromLabel": "Date From",
-        "Transcription:DateToLabel": "Date To",
-        "SpeechToText": "Transcription vocale",
-        "Permission:Mailing": "Envoi postal",
-           "Permission:Mailing.Mail": "Mail",
-        "Permission:Mailing:SendMail": "Send Mail"
+        "Transcription:PageNavigationHint": "Utilisez les commandes de navigation pour parcourir les pages de la liste des transcriptions."
     }
 }

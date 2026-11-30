@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
+using ResourceryPlatformWorkflow.Mailing;
 using Volo.Abp.AspNetCore.Mvc.UI.RazorPages;
+using Volo.Abp.EventBus.Distributed;
 using Volo.Abp.Identity;
 using Volo.Abp.Uow;
 using Volo.Abp.Users;
@@ -38,17 +40,20 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
         private readonly IIdentityUserRepository _userRepository;
         private readonly ICurrentUser _currentUser;
         private readonly ILogger<ManageModel> _logger;
+        private readonly IDistributedEventBus _eventBus;
 
         public ManageModel(
             IdentityUserManager userManager,
             IIdentityUserRepository userRepository,
             ICurrentUser currentUser,
-            ILogger<ManageModel> logger)
+            ILogger<ManageModel> logger,
+            IDistributedEventBus eventBus)
         {
             _userManager = userManager;
             _userRepository = userRepository;
             _currentUser = currentUser;
             _logger = logger;
+            _eventBus = eventBus;
         }
 
         public class InputModel
@@ -192,6 +197,17 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
             if (hasAnyChanges)
             {
                 await _userRepository.UpdateAsync(user, autoSave: true);
+
+                await _eventBus.PublishAsync(new MailRequestedEto
+                {
+                    Recipient = user.Email,
+                    TemplateName = "ManageProfile",
+                    Subject = "Your SmartServe profile was updated",
+                    Model = new Dictionary<string, string>
+                    {
+                        ["displayName"] = user.Name ?? user.UserName ?? user.Email
+                    }
+                });
             }
 
             StatusMessage = "Profile updated successfully.";

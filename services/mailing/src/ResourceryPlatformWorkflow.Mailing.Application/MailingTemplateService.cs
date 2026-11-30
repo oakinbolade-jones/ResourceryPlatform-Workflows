@@ -18,6 +18,7 @@ public class MailingTemplateService : IMailingTemplateService
             ["Register"] = "TEMPLATE_MAIL_REGISTER.html",
             ["ManageProfile"] = "TEMPLATE_MAIL_MANAGEPROFILE.html",
             ["ResetPassword"] = "TEMPLATE_MAIL_RESETPASSWORD.html",
+            ["ForgotPassword"] = "TEMPLATE_MAIL_FORGOTPASSWORD.html",
             ["TranscriptionStarted"] = "TEMPLATE_MAIL_TRANSCRIPTIONSTARTED.html",
             ["TranscriptionCompleted"] = "TEMPLATE_MAIL_TRANSCRIPTIONCOMPLETED.html"
         };
@@ -30,14 +31,21 @@ public class MailingTemplateService : IMailingTemplateService
         }
 
         var assembly = Assembly.GetExecutingAssembly();
-        var resourceName = $"{assembly.GetName().Name}.Templates.{fileName}";
+        var resourceName = assembly.GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith(".Templates." + fileName, StringComparison.Ordinal));
 
-        using var stream = assembly.GetManifestResourceStream(resourceName);
-        if (stream == null)
+        if (resourceName == null)
+        {
+            resourceName = assembly.GetManifestResourceNames()
+                .FirstOrDefault(name => name.EndsWith("." + fileName, StringComparison.Ordinal));
+        }
+
+        if (resourceName == null)
         {
             throw new FileNotFoundException($"Embedded mail template '{fileName}' was not found.", fileName);
         }
 
+        using var stream = assembly.GetManifestResourceStream(resourceName);
         using var reader = new StreamReader(stream);
         var rendered = reader.ReadToEnd();
 

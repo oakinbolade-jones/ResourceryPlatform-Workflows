@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
@@ -6,19 +7,25 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.Identity;
 using Volo.Abp.Security.Claims;
+using Volo.Abp.EventBus.Distributed;
+using ResourceryPlatformWorkflow.Mailing;
 
 namespace ResourceryPlatformWorkflow.Middleware;
 
 public class ExternalProfileSynchronizationMiddleware(
     RequestDelegate next,
-    ILogger<ExternalProfileSynchronizationMiddleware> logger
+    ILogger<ExternalProfileSynchronizationMiddleware> logger,
+    IDistributedEventBus eventBus
 )
 {
     private readonly RequestDelegate _next = next;
     private readonly ILogger<ExternalProfileSynchronizationMiddleware> _logger = logger;
+    private readonly IDistributedEventBus _eventBus = eventBus;
 
     public async Task InvokeAsync(HttpContext context, IdentityUserManager userManager)
     {
+        var isTokenEndpoint = context.Request.Path.StartsWithSegments("/connect/token");
+
         var principal = context.User;
         if (principal?.Identity?.IsAuthenticated != true)
         {
@@ -29,6 +36,10 @@ public class ExternalProfileSynchronizationMiddleware(
         var userId = principal.FindFirstValue(AbpClaimTypes.UserId)
             ?? principal.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? principal.FindFirstValue("sub");
+
+        var principalEmail = principal.FindFirstValue(AbpClaimTypes.Email)
+            ?? principal.FindFirstValue(ClaimTypes.Email)
+            ?? principal.FindFirstValue("email");
 
         if (string.IsNullOrWhiteSpace(userId))
         {
@@ -47,17 +58,32 @@ public class ExternalProfileSynchronizationMiddleware(
         var picture = principal.FindFirstValue("picture")
             ?? principal.FindFirstValue("photo");
 
-        if (string.IsNullOrWhiteSpace(givenName)
-            && string.IsNullOrWhiteSpace(surname)
-            && string.IsNullOrWhiteSpace(picture))
+        var user = await userManager.FindByIdAsync(userId);
+        if (user == null && !string.IsNullOrWhiteSpace(principalEmail))
         {
-            await _next(context);
-            return;
+            user = await userManager.FindByEmailAsync(principalEmail);
         }
 
-        var user = await userManager.FindByIdAsync(userId);
         if (user != null)
         {
+            var loginMailAttempted = context.Session.GetString("SmartServe.LoginMailSent");
+            if (loginMailAttempted != "1")
+            {
+                _logger.LogInformation("Publishing login mail event for user {UserId}.", userId);
+                await _eventBus.PublishAsync(new MailRequestedEto
+                {
+                    Recipient = user.Email,
+                    TemplateName = "Login",
+                    Subject = "Login notification",
+                    Model = new Dictionary<string, string>
+                    {
+                        ["displayName"] = user.Name ?? user.UserName ?? user.Email
+                    }
+                });
+                context.Session.SetString("SmartServe.LoginMailSent", "1");
+                _logger.LogInformation("Login mail sent to user {UserId} ({Email})", userId, principalEmail);
+            }
+
             var hasChanges = false;
             var nameUpdated = false;
             var surnameUpdated = false;
@@ -115,6 +141,40 @@ public class ExternalProfileSynchronizationMiddleware(
                     );
                 }
             }
+        }
+
+        if (isTokenEndpoint)
+        {
+            await _next(context);
+
+            if (context.Response.StatusCode >= 200 && context.Response.StatusCode < 300)
+            {
+                var tokenPrincipalEmail = context.Request.Form["username"].FirstOrDefault()
+                    ?? context.Request.Form["email"].FirstOrDefault();
+
+                IdentityUser? tokenUser = null;
+                if (!string.IsNullOrWhiteSpace(tokenPrincipalEmail))
+                {
+                    tokenUser = await userManager.FindByNameAsync(tokenPrincipalEmail)
+                        ?? await userManager.FindByEmailAsync(tokenPrincipalEmail);
+                }
+
+                if (tokenUser != null)
+                {
+                    await _eventBus.PublishAsync(new MailRequestedEto
+                    {
+                        Recipient = tokenUser.Email,
+                        TemplateName = "Login",
+                        Subject = "Login notification",
+                        Model = new Dictionary<string, string>
+                        {
+                            ["displayName"] = tokenUser.Name ?? tokenUser.UserName ?? tokenUser.Email
+                        }
+                    });
+                }
+            }
+
+            return;
         }
 
         await _next(context);

@@ -22,9 +22,7 @@ public class Program
 
             var builder = WebApplication.CreateBuilder(args);
 
-#if DEBUG
-            builder.Services.AddRazorPages().AddRazorRuntimeCompilation();
-#endif
+            builder.Services.AddRazorPages();
 
             builder.AddServiceDefaults();
             builder.AddSharedEndpoints();
