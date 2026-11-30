@@ -1,4 +1,4 @@
-import type { CreateUpdateTranscriptionDto, TranscriptionDto, UpdateTranscriptionDto } from './models';
+import type { CreateUpdateTranscriptionDto, GetTranscriptionListInput, TranscriptionDto, UpdateTranscriptionDto } from './models';
 import { Rest, RestService } from '@abp/ng.core';
 import { Injectable } from '@angular/core';
 
@@ -46,11 +46,12 @@ export class TranscriptionService {
       { apiName: this.apiName, ...config }
     );
 
-  getList = (config?: Partial<Rest.Config>) =>
-    this.restService.request<any, TranscriptionDto[]>(
+  getList = (input: GetTranscriptionListInput, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, { items: TranscriptionDto[]; totalCount: number }>(
       {
         method: 'GET',
         url: '/api/workflow/transcription',
+        params: input,
       },
       { apiName: this.apiName, ...config }
     );

@@ -601,7 +601,7 @@
         "ServiceWorkflowStep:CONF:CONF19:EMMSRPM14": "Conference Assistant submits meeting feedback form to HOD and receives completed form for dispatch to HOD for onward transmission to Director",
         "ServiceWorkflowStep:CONF:CONF19:EMMSRPM15": "Reproduction unit tracks all final meeting documents and submit to Director for transmission to the library",
         "ServiceWorkflowStep:CONF:CONF19:EMMSRPM16": "Process Feedback",
-        "ServiceWorkflowStep:CONF:CONF20:CSSMMPC1": "Reproduction Officer collaborates with General Administrationistrationistration to identify and inspect Secretariat equipment against required specifications.",
+        "ServiceWorkflowStep:CONF:CONF20:CSSMMPC1": "Reproduction Officer collaborates with General Administrationistration to identify and inspect Secretariat equipment against required specifications.",
         "ServiceWorkflowStep:CONF:CONF20:CSSMMPC2": "Equipment delivered and secretariat set up and tested a day before the commencement of the meeting.",
         "ServiceWorkflowStep:CONF:CONF21:CSSMMCE1": "Reproduction Officer assigns equipment to secretariat staff and distributes consumables",
         "ServiceWorkflowStep:CONF:CONF21:CSSMMCE2": "Reprographic Assistant and Technician to ensure equipment are working well",
@@ -647,7 +647,7 @@
         "ServiceWorkflowStep:PROT:PROT03:AHM10": "Each delegation is presented to the President of the Commission by the PPO Protocol or Consular Officer and accredited. By whom",
         "ServiceWorkflowStep:PROT:PROT03:AHM11": "After accreditation, each Head of Mission is escorted for departure. By PPO Protocol or designated Staff",
         "ServiceWorkflowStep:PROT:PROT03:AHM12": "PPO holds briefing exercise with relevant units in the Directorate of Administration and General services and Conference Division on their readiness for upcoming event.",
-        "ServiceWorkflowStep:PROT:PROT03:AHM13": "Protocol confirms Security arrangement and venue preparationBy General Administrationistrationistration",
+        "ServiceWorkflowStep:PROT:PROT03:AHM13": "Protocol confirms Security arrangement and venue preparationBy General Administrationistration",
         "ServiceWorkflowStep:PROT:PROT03:AHM14": "DCP notified of completion of the assignment",
         "ServiceWorkflowStep:PROT:PROT04:DC1": "Pre-Arrival and Planning",
         "ServiceWorkflowStep:PROT:PROT04:DC2": "PPO sends the memo proposing budget, dates, theme, venue (which normally should always be at the Commission)and draft list of invitees to the President through DCP.",
@@ -1298,8 +1298,6 @@
         "ServiceWorkflowStep:Output:PROT:PROT10:INVP6": "Approved invoice",
         "ServiceWorkflowStep:Output:PROT:PROT10:INVP7": "Notification on refund (if applicable)",
         "ServiceWorkflowStep:Output:PROT:PROT10:INVP8": "Monthly reconciliation report",
-        "ServiceWorkflowStep:Output:PROT:PROT10:INVP9": "Information not yet available",
-        "ServiceWorkflowStep:Output:PROT:PROT10:INVP10": "Report on successful processing of invoice tickets",
         "ServiceWorkflowStep:Output:PROT:PROT11:OVA1": "Approved memo/ Filled requisition form",
         "ServiceWorkflowStep:Output:PROT:PROT11:OVA2": "Vetted application/ requisition form",
         "ServiceWorkflowStep:Output:PROT:PROT11:OVA3": "Information not yet available",
@@ -1879,6 +1877,10 @@
         "Transcription:NoTranscriptLabel": "No transcript JSON was found in this transcription record. Please submit media for transcription or record an event to transcribe.",
         "Transcription:TranscriptionUnavailableLabel": "Transcription is currently unavailable. Please try again later.",
         "Transcription:SelectCameraHint": "Select the desired camera for recording.",
-        "Transcription:LivePreviewLabel": "Live Preview"
+        "Transcription:LivePreviewLabel": "Live Preview",
+        "Transcription:RowsPerPageLabel": "Lignes par page",
+        "Transcription:RowsPerPageHint": "Sélectionnez le nombre de lignes à afficher par page dans la liste des transcriptions.",
+        "Transcription:PageNavigationLabel": "Navigation entre les pages",
+        "Transcription:PageNavigationHint": "Utilisez les commandes de navigation pour parcourir les pages de la liste des transcriptions."
     }
 }

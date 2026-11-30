@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Http.Client;
 using Volo.Abp.Http.Client.ClientProxying;
@@ -21,9 +22,12 @@ public partial class TranscriptionClientProxy : ClientProxyBase<ITranscriptionAp
         });
     }
 
-    public virtual async Task<List<TranscriptionDto>> GetListAsync()
+    public virtual async Task<PagedResultDto<TranscriptionDto>> GetListAsync(GetTranscriptionListInput input)
     {
-        return await RequestAsync<List<TranscriptionDto>>(nameof(GetListAsync));
+        return await RequestAsync<PagedResultDto<TranscriptionDto>>(nameof(GetListAsync), new ClientProxyRequestTypeValue
+        {
+            { typeof(GetTranscriptionListInput), input }
+        });
     }
 
     public virtual async Task<TranscriptionDto> CreateAsync(CreateUpdateTranscriptionDto input)

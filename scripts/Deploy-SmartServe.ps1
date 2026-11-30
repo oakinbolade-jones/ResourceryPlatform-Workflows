@@ -47,7 +47,7 @@ switch ($MaintenanceMode) {
         }
 
         Write-Host "Maintenance and launch countdown modes DISABLED." -ForegroundColor Green
-    }
+    } 
 }
 
 # 2. Restart application pool if requested

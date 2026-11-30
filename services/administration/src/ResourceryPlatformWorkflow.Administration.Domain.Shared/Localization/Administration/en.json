@@ -1879,6 +1879,18 @@
         "Transcription:NoTranscriptLabel": "No transcript JSON was found in this transcription record. Please submit media for transcription or record an event to transcribe.",
         "Transcription:TranscriptionUnavailableLabel": "Transcription is currently unavailable. Please try again later.",
         "Transcription:SelectCameraHint": "Select the desired camera for recording.",
-        "Transcription:LivePreviewLabel": "Live Preview"
+        "Transcription:LivePreviewLabel": "Live Preview",
+        "Transcription:RowsPerPageLabel": "Rows per page",
+        "Transcription:RowsPerPageHint": "Select the number of rows to display per page in the transcription list.",
+        "Transcription:PageNavigationLabel": "Page navigation",
+        "Transcription:PageNavigationHint": "Use the page navigation controls to move between pages in the transcription list.",
+        "Transcription:DateFromLabel": "Date From",
+        "Transcription:DateToLabel": "Date To",
+        "SpeechToText": "Speech-To-Text",
+        "Permission:Mailing": "Mailing",
+       "Permission:Mailing.Mail": "Mail",
+        "Permission:Mailing:SendMail": "Send Mail"
+       
+
     }
 }

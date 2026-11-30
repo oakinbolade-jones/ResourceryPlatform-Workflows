@@ -23,6 +23,7 @@ using QuestPDF.Infrastructure;
 using ResourceryPlatformWorkflow.Workflow.Permissions;
 using ResourceryPlatformWorkflow.Workflow.Transcriptions;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.BackgroundJobs;
 
 namespace ResourceryPlatformWorkflow.Workflow.Transcriptions;
@@ -88,9 +89,9 @@ public class TranscriptionController(
     }
 
     [HttpGet]
-    public Task<System.Collections.Generic.List<TranscriptionDto>> GetListAsync()
+    public Task<PagedResultDto<TranscriptionDto>> GetListAsync([FromQuery] GetTranscriptionListInput input)
     {
-        return _transcriptionAppService.GetListAsync();
+        return _transcriptionAppService.GetListAsync(input);
     }
 
     [HttpPost]

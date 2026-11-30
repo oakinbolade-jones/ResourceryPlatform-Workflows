@@ -41,7 +41,6 @@ using Volo.Abp.Caching;
 using Volo.Abp.Caching.StackExchangeRedis;
 using Volo.Abp.DistributedLocking;
 using Volo.Abp.EntityFrameworkCore.SqlServer;
-using Volo.Abp.MailKit;
 using Volo.Abp.Modularity;
 
 using Volo.Abp.UI.Navigation.Urls;
@@ -63,7 +62,6 @@ namespace ResourceryPlatformWorkflow;
 [DependsOn(typeof(AbpCachingStackExchangeRedisModule))]
 [DependsOn(typeof(AbpDistributedLockingModule))]
 [DependsOn(typeof(AbpEntityFrameworkCoreSqlServerModule))]
-[DependsOn(typeof(AbpMailKitModule))]
 [DependsOn(typeof(AdministrationEntityFrameworkCoreModule))]
 [DependsOn(typeof(IdentityServiceEntityFrameworkCoreModule))]
 [DependsOn(typeof(SaaSEntityFrameworkCoreModule))]
@@ -181,6 +179,14 @@ public class ResourceryPlatformWorkflowAuthServerModule : AbpModule
             options.Password.RequireNonAlphanumeric = false;
             options.Password.RequiredLength = 1;
             options.Password.RequiredUniqueChars = 0;
+        });
+
+        context.Services.AddDistributedMemoryCache();
+        context.Services.AddSession(options =>
+        {
+            options.Cookie.HttpOnly = true;
+            options.Cookie.IsEssential = true;
+            options.Cookie.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax;
         });
     }
 
@@ -592,6 +598,7 @@ public class ResourceryPlatformWorkflowAuthServerModule : AbpModule
         app.UseCorrelationId();
         app.UseStaticFiles();
         app.UseRouting();
+        app.UseSession();
         app.UseMiddleware<PostLogoutRedirectUriNormalizationMiddleware>();
         app.UseCors();
         app.UseAuthentication();

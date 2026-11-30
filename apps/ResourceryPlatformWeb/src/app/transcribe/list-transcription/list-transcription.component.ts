@@ -16,6 +16,8 @@ export class ListTranscriptionComponent implements OnInit {
   transcriptions: TranscriptionDto[] = [];
   searchTitle = '';
   searchDate = '';
+  searchDateFrom = '';
+  searchDateTo = '';
   hasTranscriptionCreatePermission = false;
   hasTranscriptionViewPermission = false;
   hasTranscriptionUpdatePermission = false;
@@ -24,6 +26,11 @@ export class ListTranscriptionComponent implements OnInit {
   deleteConfirmationTitle = '';
   actionLabel = 'Action';
   untitledTranscriptionLabel = 'Untitled transcription';
+
+  totalCount = 0;
+  page = 1;
+  pageSize = 10;
+  pageSizeOptions = [10, 25, 50, 100];
 
   constructor(
     private transcriptionService: TranscriptionService,
@@ -45,28 +52,34 @@ export class ListTranscriptionComponent implements OnInit {
   }
 
   get filteredTranscriptions(): TranscriptionDto[] {
-    const titleQuery = this.searchTitle.trim().toLowerCase();
-    const dateQuery = this.searchDate;
-
-    return this.transcriptions.filter(item => {
-      const title = (item.title ?? '').toLowerCase();
-      const titleMatch = !titleQuery || title.includes(titleQuery);
-      const dateMatch = !dateQuery || this.toDateInputValue(item.dateOfTranscription) === dateQuery;
-      return titleMatch && dateMatch;
-    });
+    return this.transcriptions;
   }
 
   onTitleSearch(value: string): void {
     this.searchTitle = value;
+    this.page = 1;
+    this.loadTranscriptions();
   }
 
-  onDateSearch(value: string): void {
-    this.searchDate = value;
+  onDateFromSearch(value: string): void {
+    this.searchDateFrom = value;
+    this.page = 1;
+    this.loadTranscriptions();
+  }
+
+  onDateToSearch(value: string): void {
+    this.searchDateTo = value;
+    this.page = 1;
+    this.loadTranscriptions();
   }
 
   clearFilters(): void {
     this.searchTitle = '';
     this.searchDate = '';
+    this.searchDateFrom = '';
+    this.searchDateTo = '';
+    this.page = 1;
+    this.loadTranscriptions();
   }
 
   deleteTranscription(item: TranscriptionDto): void {
@@ -98,10 +111,15 @@ export class ListTranscriptionComponent implements OnInit {
     }
 
     const item = this.pendingDeleteItem;
-    this.deletingId = item.id;
+    const itemId = item.id;
+    if (!itemId) {
+      return;
+    }
+
+    this.deletingId = itemId;
     this.error = null;
 
-    this.transcriptionService.delete(item.id).subscribe({
+    this.transcriptionService.delete(itemId).subscribe({
       next: () => {
         this.transcriptions = this.transcriptions.filter(x => x.id !== item.id);
         this.deletingId = null;
@@ -126,14 +144,30 @@ export class ListTranscriptionComponent implements OnInit {
     this.loading = true;
     this.error = null;
 
-    this.transcriptionService.getList().subscribe({
-      next: transcriptions => {
-        this.transcriptions = transcriptions;
+    this.transcriptionService.getList({
+      skipCount: (this.page - 1) * this.pageSize,
+      maxResultCount: this.pageSize,
+      sorting: 'creationTime desc',
+      title: this.searchTitle.trim() || undefined,
+      dateFrom: this.searchDateFrom || undefined,
+      dateTo: this.searchDateTo || undefined,
+    }).subscribe({
+      next: result => {
+        this.transcriptions = result.items ?? [];
+        this.totalCount = result.totalCount ?? 0;
+
+        if (this.totalCount > 0 && this.page > this.totalPages) {
+          this.page = this.totalPages;
+          this.loadTranscriptions();
+          return;
+        }
+
         this.loading = false;
       },
       error: () => {
         this.error = 'Unable to load transcriptions.';
         this.transcriptions = [];
+        this.totalCount = 0;
         this.loading = false;
       },
     });
@@ -153,5 +187,49 @@ export class ListTranscriptionComponent implements OnInit {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  onPageChange(page: number): void {
+    if (page < 1 || page === this.page) {
+      return;
+    }
+
+    this.page = page;
+    this.loadTranscriptions();
+  }
+
+  onPageSizeChange(value: string): void {
+    const pageSize = Number(value);
+    if (!Number.isFinite(pageSize) || pageSize <= 0) {
+      return;
+    }
+
+    this.pageSize = pageSize;
+    this.page = 1;
+    this.loadTranscriptions();
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.totalCount / this.pageSize));
+  }
+
+  get pageNumbers(): number[] {
+    const pages: number[] = [];
+    const start = Math.max(1, this.page - 2);
+    const end = Math.min(this.totalPages, start + 4);
+
+    for (let pageNumber = start; pageNumber <= end; pageNumber++) {
+      pages.push(pageNumber);
+    }
+
+    return pages;
+  }
+
+  get firstResultNumber(): number {
+    return this.totalCount === 0 ? 0 : (this.page - 1) * this.pageSize + 1;
+  }
+
+  get lastResultNumber(): number {
+    return Math.min(this.page * this.pageSize, this.totalCount);
   }
 }

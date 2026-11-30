@@ -1,0 +1,12 @@
+using System.Collections.Generic;
+
+namespace ResourceryPlatformWorkflow.Mailing;
+
+public class MailRequestDto
+{
+    public string? Recipient { get; set; }
+    public string[]? Recipients { get; set; }
+    public string TemplateName { get; set; } = string.Empty;
+    public string? Subject { get; set; }
+    public Dictionary<string, string> Model { get; set; } = new();
+}

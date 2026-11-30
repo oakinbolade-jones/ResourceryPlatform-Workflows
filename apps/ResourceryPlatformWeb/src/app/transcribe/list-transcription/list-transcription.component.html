@@ -35,11 +35,12 @@
   </div>
   <div *ngIf="error" class="state-banner state-error">{{ error }}</div>
 
-  <div *ngIf="!loading && !error && transcriptions.length === 0" class="state-banner state-empty">
+  <div *ngIf="!loading && !error && transcriptions.length === 0 && totalCount === 0"
+    class="state-banner state-empty">
     {{ 'Administration::Transcription:EmptyLabel' | abpLocalization }}
   </div>
 
-  <div *ngIf="!loading && !error && transcriptions.length > 0" class="filter-panel border-none rounded-0 p-0 mb-3">
+  <div *ngIf="!loading && !error" class="filter-panel border-none rounded-0 p-0 mb-3">
     <div class="row g-3 align-items-end">
       <div class="col-12 col-md-3">
         <label for="searchTitle" class="form-label fw-semibold mb-1">{{
@@ -50,11 +51,16 @@
           [placeholder]="'Administration::Transcription:TitlePlaceholderLabel' | abpLocalization" />
       </div>
       <div class="col-12 col-md-3">
-        <label for="searchDate" class="form-label fw-semibold mb-1">{{ 'Administration::Transcription:SearchByDateLabel'
-          |
-          abpLocalization }}</label>
-        <input id="searchDate" type="date" class="form-control border border-success rounded-0" [value]="searchDate"
-          (input)="onDateSearch(($any($event.target).value ?? '').toString())" />
+        <label for="searchDateFrom" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:DateFromLabel' | abpLocalization }}</label>
+        <input id="searchDateFrom" type="date" class="form-control border border-success rounded-0"
+          [value]="searchDateFrom"
+          (input)="onDateFromSearch(($any($event.target).value ?? '').toString())" />
+      </div>
+      <div class="col-12 col-md-3">
+        <label for="searchDateTo" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:DateToLabel' | abpLocalization }}</label>
+        <input id="searchDateTo" type="date" class="form-control border border-success rounded-0"
+          [value]="searchDateTo" [attr.min]="searchDateFrom || null"
+          (input)="onDateToSearch(($any($event.target).value ?? '').toString())" />
       </div>
       <div class="col-12 col-md-3 d-grid d-md-flex justify-content-md-end">
         <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="clearFilters()">
@@ -83,7 +89,7 @@
       </thead>
       <tbody>
         <tr *ngFor="let item of filteredTranscriptions; let rowIndex = index">
-          <td class="text-center fw-semibold">{{ rowIndex + 1 }}</td>
+          <td class="text-center fw-semibold">{{ firstResultNumber + rowIndex }}</td>
           <td class="fw-semibold">{{ item.title || untitledTranscriptionLabel }}</td>
           <td>{{ item.language || 'N/A' }}</td>
           <td>
@@ -130,6 +136,55 @@
         </tr>
       </tbody>
     </table>
+  </div>
+
+  <div *ngIf="!loading && !error && filteredTranscriptions.length > 0"
+    class="pagination-footer d-flex flex-wrap justify-content-between align-items-center gap-3 mt-5">
+    <div class="page-size-control d-flex align-items-center gap-2">
+      <label for="pageSize" class="form-label mb-0 fw-semibold text-nowrap"
+        [title]="'Administration::Transcription:RowsPerPageHint' | abpLocalization">
+        {{ 'Administration::Transcription:RowsPerPageLabel' | abpLocalization }}
+      </label>
+      <select id="pageSize" class="form-select form-select-sm border-success rounded-0"
+        [value]="pageSize"
+        [attr.aria-describedby]="'rowsPerPageHint'"
+        [title]="'Administration::Transcription:RowsPerPageHint' | abpLocalization"
+        (change)="onPageSizeChange(($any($event.target).value ?? '').toString())">
+        <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+      </select>
+      <span id="rowsPerPageHint" class="visually-hidden">
+        {{ 'Administration::Transcription:RowsPerPageHint' | abpLocalization }}
+      </span>
+    </div>
+
+    <div class="pagination-summary text-muted small">
+      {{ firstResultNumber }}–{{ lastResultNumber }} of {{ totalCount }}
+    </div>
+
+    <nav [attr.aria-label]="'Administration::Transcription:PageNavigationLabel' | abpLocalization"
+      [attr.aria-describedby]="'pageNavigationHint'"
+      [title]="'Administration::Transcription:PageNavigationHint' | abpLocalization">
+      <span id="pageNavigationHint" class="visually-hidden">
+        {{ 'Administration::Transcription:PageNavigationHint' | abpLocalization }}
+      </span>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item" [class.disabled]="page === 1">
+          <button type="button" class="page-link" (click)="onPageChange(page - 1)" [disabled]="page === 1"
+            [attr.aria-label]="('Administration::Transcription:PageNavigationLabel' | abpLocalization) + ': Previous'">
+            <i class="fa fa-chevron-left" aria-hidden="true"></i>
+          </button>
+        </li>
+        <li *ngFor="let pageNumber of pageNumbers" class="page-item" [class.active]="page === pageNumber">
+          <button type="button" class="page-link" (click)="onPageChange(pageNumber)">{{ pageNumber }}</button>
+        </li>
+        <li class="page-item" [class.disabled]="page === totalPages">
+          <button type="button" class="page-link" (click)="onPageChange(page + 1)" [disabled]="page === totalPages"
+            [attr.aria-label]="('Administration::Transcription:PageNavigationLabel' | abpLocalization) + ': Next'">
+            <i class="fa fa-chevron-right" aria-hidden="true"></i>
+          </button>
+        </li>
+      </ul>
+    </nav>
   </div>
 </div>
 
