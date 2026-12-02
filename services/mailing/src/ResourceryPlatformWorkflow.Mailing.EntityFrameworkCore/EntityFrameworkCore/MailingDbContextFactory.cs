@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -11,7 +12,7 @@ public class MailingDbContextFactory : IDesignTimeDbContextFactory<MailingDbCont
     {
         var configuration = BuildConfiguration();
 
-        var builder = new DbContextOptionsBuilder<MailingDbContext>().UseNpgsql(
+        var builder = new DbContextOptionsBuilder<MailingDbContext>().UseSqlServer(
             GetConnectionStringFromConfiguration()
         );
 
@@ -25,15 +26,34 @@ public class MailingDbContextFactory : IDesignTimeDbContextFactory<MailingDbCont
 
     private static IConfigurationRoot BuildConfiguration()
     {
-        var builder = new ConfigurationBuilder()
-            .SetBasePath(
-                Path.Combine(
-                    Directory.GetParent(Directory.GetCurrentDirectory()).Parent.FullName,
-                    $"host{Path.DirectorySeparatorChar}ResourceryPlatformWorkflow.Mailing.HttpApi.Host"
-                )
-            )
-            .AddJsonFile("appsettings.json", false);
+        var directory = new DirectoryInfo(Directory.GetCurrentDirectory());
 
-        return builder.Build();
+        while (directory != null)
+        {
+            var hostDirectory = Path.Combine(
+                directory.FullName,
+                "services",
+                "mailing",
+                "host",
+                "ResourceryPlatformWorkflow.Mailing.HttpApi.Host"
+            );
+
+            if (File.Exists(Path.Combine(hostDirectory, "appsettings.json")))
+            {
+                return new ConfigurationBuilder()
+                    .SetBasePath(hostDirectory)
+                    .AddJsonFile("appsettings.json", false)
+                    .AddJsonFile("appsettings.Staging.json", true)
+                    .AddJsonFile("appsettings.Production.json", true)
+                    .AddEnvironmentVariables()
+                    .Build();
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException(
+            "Could not locate the mailing host appsettings.json file for EF design-time configuration."
+        );
     }
 }

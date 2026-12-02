@@ -1886,11 +1886,15 @@
         "Transcription:PageNavigationHint": "Use the page navigation controls to move between pages in the transcription list.",
         "Transcription:DateFromLabel": "Date From",
         "Transcription:DateToLabel": "Date To",
+        "Transcription:UnauthorizedActionsLabel": "You do not have permission to perform this action.",
+        "Transcription:RequestLabel": "Request transcription service",
+        "Transcription:StageQueued": "Queued",
+        "Transcription:StageProcessing": "Processing",
+        "Transcription:StageCompleted": "Completed",
+        "Transcription:StageFailed": "Failed",
         "SpeechToText": "Speech-To-Text",
         "Permission:Mailing": "Mailing",
-       "Permission:Mailing.Mail": "Mail",
+        "Permission:Mailing.Mail": "Mail",
         "Permission:Mailing:SendMail": "Send Mail"
-       
-
     }
 }
