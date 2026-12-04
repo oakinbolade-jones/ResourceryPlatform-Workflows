@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using ResourceryPlatformWorkflow.AuthServer.Permissions;
 using ResourceryPlatformWorkflow.Mailing;
 using Volo.Abp.Account;
 using Volo.Abp.Account.Web;
@@ -15,16 +16,19 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account;
 public class RegisterModelWithMail : RegisterModel
 {
     private readonly IDistributedEventBus _eventBus;
+    private readonly TranscriptionPermissionGrantService _permissionGrantService;
 
     public RegisterModelWithMail(
         IAccountAppService accountAppService,
         IAuthenticationSchemeProvider schemeProvider,
         IOptions<AbpAccountOptions> accountOptions,
         IdentityDynamicClaimsPrincipalContributorCache claimsPrincipalContributorCache,
-        IDistributedEventBus eventBus)
+        IDistributedEventBus eventBus,
+        TranscriptionPermissionGrantService permissionGrantService)
         : base(accountAppService, schemeProvider, accountOptions, claimsPrincipalContributorCache)
     {
         _eventBus = eventBus;
+        _permissionGrantService = permissionGrantService;
     }
 
     public override async Task<IActionResult> OnPostAsync()
@@ -33,6 +37,8 @@ public class RegisterModelWithMail : RegisterModel
 
         if (result is RedirectResult)
         {
+            await _permissionGrantService.GrantMissingAsync(Input.EmailAddress);
+
             await _eventBus.PublishAsync(new MailRequestedEto
             {
                 Recipient = Input.EmailAddress,
