@@ -232,4 +232,12 @@ export class ListTranscriptionComponent implements OnInit {
   get lastResultNumber(): number {
     return Math.min(this.page * this.pageSize, this.totalCount);
   }
+
+  isActiveStatus(status?: string): boolean {
+    const normalized = (status || '').trim().toLowerCase();
+    return normalized !== '' && ![
+      'finished', 'done', 'completed', 'success', 'successful', 'succeeded',
+      'failed', 'submissionfailed', 'error'
+    ].includes(normalized);
+  }
 }

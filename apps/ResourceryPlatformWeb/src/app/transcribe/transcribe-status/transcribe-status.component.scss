@@ -1,0 +1,29 @@
+@import '../transcribe.component.scss';
+
+.status-card {
+  background: #fff;
+  box-shadow: 0 0.25rem 1rem rgba(20, 90, 50, 0.08);
+}
+
+.record-details dt {
+  margin-bottom: 0.25rem;
+  color: #145a32;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.record-details dd {
+  margin-bottom: 0;
+  color: #30443b;
+  font-weight: 600;
+}
+
+.source-reference {
+  word-break: break-all;
+  font-family: monospace;
+}
+
+.status-message {
+  color: #4d6659;
+}

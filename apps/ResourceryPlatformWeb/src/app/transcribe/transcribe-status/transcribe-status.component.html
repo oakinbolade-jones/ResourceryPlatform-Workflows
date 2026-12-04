@@ -1,0 +1,97 @@
+<div class="container bg-white min-vh-50 p-5 border border-success rounded transcription-page">
+  <div class="page-title-header d-flex align-items-center justify-content-between gap-3 mb-5">
+    <h2 class="fw-bold fs-3 mb-0">{{ 'Administration::ECOWASS2Title' | abpLocalization }}</h2>
+    <img src="assets/images/logo/wipo-logo.png" alt="Powered by WIPO Speech-to-Text" class="wipo-logo" />
+  </div>
+
+  <div class="list-header d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div class="list-header-content">
+      <h3 class="fw-bold fs-5 mb-2">{{ 'Administration::Transcription:JobStatusLabel' | abpLocalization }}</h3>
+      <p class="mb-0 page-description text-emphasis">
+        {{ 'Administration::Transcription:StatusPageDescription' | abpLocalization }}
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="goToList()">
+      <i class="fa fa-chevron-left me-2" aria-hidden="true"></i>
+      {{ 'Administration::Transcription:BackToTranscriptionListLabel' | abpLocalization }}
+    </button>
+  </div>
+
+  <div *ngIf="loading" class="state-banner state-loading ss-loading-state">
+    <div class="fw-bold">{{ 'Administration::Transcription:LoadingLabel' | abpLocalization }}</div>
+  </div>
+
+  <div *ngIf="error" class="state-banner state-error">{{ error }}</div>
+
+  <div *ngIf="sourceReferenceId && !loading" class="status-card border border-success rounded-0 p-4">
+    <div class="row g-4">
+      <div class="col-12 col-lg-8">
+        <h4 class="fw-bold fs-5 mb-3">
+          {{ transcription?.title || ('Administration::Transcription:UntitledTranscription' | abpLocalization) }}
+        </h4>
+
+        <dl class="record-details row g-3 mb-0">
+          <div class="col-12 col-md-6">
+            <dt>{{ 'Administration::Transcription:LanguageLabel' | abpLocalization }}</dt>
+            <dd>{{ transcription?.language || 'en' }}</dd>
+          </div>
+          <div class="col-12 col-md-6">
+            <dt>{{ 'Administration::Transcription:EventDateLabel' | abpLocalization }}</dt>
+            <dd>{{ transcription?.dateOfTranscription | date: 'long' }}</dd>
+          </div>
+          <div class="col-12">
+            <dt>{{ 'Administration::Transcription:ReferenceLabel' | abpLocalization }}</dt>
+            <dd class="source-reference">{{ sourceReferenceId }}</dd>
+          </div>
+          <div *ngIf="transcription?.id" class="col-12">
+            <dt>{{ 'Administration::Transcription:TranscriptionIdLabel' | abpLocalization }}</dt>
+            <dd>{{ transcription?.id }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="col-12 col-lg-4 d-flex align-items-start justify-content-lg-end">
+        <span class="transcription-stage-badge" [ngClass]="statusClass">{{ displayStatus }}</span>
+      </div>
+    </div>
+
+    <hr class="my-4" />
+
+    <div class="progress-heading d-flex justify-content-between align-items-center mb-2">
+      <strong>{{ 'Administration::Transcription:ProgressLabel' | abpLocalization }}</strong>
+      <strong>{{ progress }}%</strong>
+    </div>
+
+    <div class="transcription-progress" role="progressbar"
+      [attr.aria-label]="('Administration::Transcription:ProgressLabel' | abpLocalization)"
+      [attr.aria-valuenow]="progress" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress rounded-0" style="height: 0.9rem">
+        <div class="progress-bar bg-success"
+          [class.progress-bar-striped]="isActive"
+          [class.progress-bar-animated]="isActive"
+          [style.width.%]="progress"></div>
+      </div>
+    </div>
+
+    <p class="status-message mb-0 mt-3">
+      <ng-container *ngIf="isActive">
+        {{ 'Administration::Transcription:StatusProcessingMessage' | abpLocalization }}
+      </ng-container>
+      <ng-container *ngIf="!isActive && progress === 100">
+        {{ 'Administration::Transcription:StatusCompletedMessage' | abpLocalization }}
+      </ng-container>
+    </p>
+
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <button type="button" class="btn btn-outline-success rounded-1" (click)="refresh()" [disabled]="pollInFlight">
+        <i class="fa fa-refresh me-2" [class.fa-spin]="pollInFlight" aria-hidden="true"></i>
+        {{ 'Administration::Transcription:RefreshStatusLabel' | abpLocalization }}
+      </button>
+      <button type="button" class="btn btn-success rounded-1"
+        [disabled]="!transcription?.id"
+        (click)="goToCompletedRecord()">
+        {{ 'Administration::Transcription:ViewTranscriptionLabel' | abpLocalization }}
+      </button>
+    </div>
+  </div>
+</div>

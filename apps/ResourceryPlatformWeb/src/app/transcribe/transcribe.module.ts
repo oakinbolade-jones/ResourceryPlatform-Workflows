@@ -6,6 +6,7 @@ import { TranscribeComponent } from './transcribe.component';
 import { ListTranscriptionComponent } from './list-transcription/list-transcription.component';
 import { ViewTranscriptionComponent } from './view-transcription/view-transcription.component';
 import { EditTranscriptionsComponent } from './edit-transcriptions/edit-transcriptions.component';
+import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
 
 @NgModule({
   declarations: [
@@ -13,6 +14,7 @@ import { EditTranscriptionsComponent } from './edit-transcriptions/edit-transcri
     ViewTranscriptionComponent,
     ListTranscriptionComponent,
     EditTranscriptionsComponent,
+    TranscribeStatusComponent,
   ],
   imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule],
 })

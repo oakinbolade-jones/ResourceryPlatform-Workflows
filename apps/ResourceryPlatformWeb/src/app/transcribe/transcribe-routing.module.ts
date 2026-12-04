@@ -6,6 +6,7 @@ import { EditTranscriptionsComponent } from './edit-transcriptions/edit-transcri
 import { ListTranscriptionComponent } from './list-transcription/list-transcription.component';
 import { TranscribeComponent } from './transcribe.component';
 import { ViewTranscriptionComponent } from './view-transcription/view-transcription.component';
+import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
 
 const routes: Routes = [
   {
@@ -46,6 +47,24 @@ const routes: Routes = [
       layout: eLayoutType.application,
       title: 'Administration::EditTranscription',
      // requiredPolicy: 'Workflows.Transcriptions.Update'
+    },
+  },
+  {
+    path: 'transcribe-status',
+    component: TranscribeStatusComponent,
+    canActivate: [authGuard, permissionGuard],
+    data: {
+      layout: eLayoutType.application,
+      title: 'Administration::TranscribeStatus',
+    },
+  },
+  {
+    path: 'transcribe-status/:sourceReferenceId',
+    component: TranscribeStatusComponent,
+    canActivate: [authGuard, permissionGuard],
+    data: {
+      layout: eLayoutType.application,
+      title: 'Administration::TranscribeStatus',
     },
   },
 ];

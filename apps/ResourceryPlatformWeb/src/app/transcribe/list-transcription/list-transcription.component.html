@@ -90,10 +90,18 @@
       <tbody>
         <tr *ngFor="let item of filteredTranscriptions; let rowIndex = index">
           <td class="text-center fw-semibold">{{ firstResultNumber + rowIndex }}</td>
-          <td class="fw-semibold">{{ item.title || untitledTranscriptionLabel }}</td>
+          <td class="fw-semibold">
+            {{ item.title || untitledTranscriptionLabel }}
+          </td>
           <td>{{ item.language || 'N/A' }}</td>
           <td>
-            <span class="status-pill">{{ item.status || 'N/A' }}</span>
+            <span class="status-pill me-2">{{ item.status || 'N/A' }}</span>
+            <a *ngIf="item.sourceReferenceId && isActiveStatus(item.status)"
+              [routerLink]="['/transcribe/transcribe-status', item.sourceReferenceId]"
+              class="btn btn-sm btn-outline-success rounded-1">
+              <i class="fa fa-tasks me-1" aria-hidden="true"></i>
+              {{ 'Administration::Transcription:StatusLabel' | abpLocalization }}
+            </a>
           </td>
           <td>{{ item.dateOfTranscription | date: 'short' }}</td>
           <td class="text-center">
