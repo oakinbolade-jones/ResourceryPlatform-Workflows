@@ -59,6 +59,7 @@ public class TranscriptionController(
     private const long MaxWipoRequestBodySizeBytes = (4L * 1024 * 1024 * 1024) - 1;
     private const int MaxWipoLogPayloadLength = 800;
     private const string PendingTranscriptionCacheKeyPrefix = "workflow:transcription:pending:";
+    private const string WipoPollLockKeyPrefix = "workflow:transcription:poll-lock:";
     private static readonly Regex UuidPattern = new(
         "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
         RegexOptions.Compiled
@@ -429,6 +430,8 @@ public class TranscriptionController(
             FileContentType = input.File.ContentType
         });
 
+        await EnqueueWipoPollerIfNeededAsync(sourceReferenceId, language);
+
         return Accepted(new
         {
             message = "Transcription upload queued.",
@@ -461,6 +464,11 @@ public class TranscriptionController(
         var status = staged?.Status ?? transcription?.Status ?? "Unknown";
         var language = staged?.Language ?? transcription?.Language ?? "en";
 
+        if (!IsTerminalTranscriptionStatus(status))
+        {
+            await EnqueueWipoPollerIfNeededAsync(sourceReferenceId, language);
+        }
+
         return Ok(new
         {
             sourceReferenceId,
@@ -490,6 +498,7 @@ public class TranscriptionController(
         sourceReferenceId = normalizedSourceReferenceId;
 
         var normalizedLanguage = string.IsNullOrWhiteSpace(language) ? "en" : language.Trim();
+        await EnqueueWipoPollerIfNeededAsync(sourceReferenceId, normalizedLanguage);
 
         var query =
             $"organization_code={Uri.EscapeDataString(OrganizationCode)}" +
@@ -940,6 +949,45 @@ public class TranscriptionController(
                 await SetPendingTranscriptionAsync(staged);
             }
         }
+    }
+
+    private async Task EnqueueWipoPollerIfNeededAsync(string sourceReferenceId, string language)
+    {
+        var lockKey = WipoPollLockKeyPrefix + sourceReferenceId;
+        var existingToken = await _distributedCache.GetStringAsync(lockKey);
+        if (!string.IsNullOrWhiteSpace(existingToken))
+        {
+            return;
+        }
+
+        var lockToken = Guid.NewGuid().ToString("N");
+        await _distributedCache.SetStringAsync(
+            lockKey,
+            lockToken,
+            new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(4)
+            }
+        );
+
+        await _backgroundJobManager.EnqueueAsync(new PollWipoTranscriptionBackgroundJobArgs
+        {
+            SourceReferenceId = sourceReferenceId,
+            Language = language,
+            LockToken = lockToken
+        });
+    }
+
+    private static bool IsTerminalTranscriptionStatus(string status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return false;
+        }
+
+        return status.Trim().ToLowerInvariant() is
+            "finished" or "done" or "completed" or "success" or "successful" or "succeeded" or
+            "failed" or "submissionfailed" or "error";
     }
 
     private async Task<string> FetchLinkJsonContentAsync(string linkJsonUrl)
