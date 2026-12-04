@@ -478,7 +478,7 @@ public static class WorkflowDbContextModelCreatingExtensions
             b.Property(x => x.LinkVerbatimDocx)
                 .HasMaxLength(TranscriptionConsts.MaxResultLinkLength);
 
-            b.HasIndex(x => x.SourceReferenceId);
+            b.HasIndex(x => x.SourceReferenceId).IsUnique();
             b.HasIndex(x => x.TenantId);
         });
 

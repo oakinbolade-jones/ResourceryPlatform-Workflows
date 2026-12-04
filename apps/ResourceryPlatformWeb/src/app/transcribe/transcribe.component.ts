@@ -158,7 +158,21 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files && input.files.length > 0 ? input.files[0] : null;
     this.transcribeForm.get('VideoFile')?.setValue(file);
-    this.resetTranscriptionState();
+
+    this.stopStatusPolling();
+    this.isStatusPollRequestInFlight = false;
+    this.isTranscribing = false;
+    this.isTranscriptionCompleted = false;
+    this.transcriptionStage = null;
+    this.transcribeStatus = null;
+    this.transcriptionPercent = 0;
+    this.transcriptionResultLinks = null;
+
+    if (!this.transcriptionReferenceId) {
+      this.transcriptionReferenceId = this.generateUuid();
+    }
+
+    this.persistStepOneDraft();
   }
 
   async loadCameraDevices(): Promise<void> {

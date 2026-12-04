@@ -56,7 +56,7 @@ public class TranscriptionController(
     private const string DefaultWipoUsername = "ecowasapis2t";
     private const string DefaultWipoPassword = "ecowasapipwd";
     private const string DefaultOrganizationCode = "ECOWAS";
-    private const long MaxWipoRequestBodySizeBytes = 2L * 1024 * 1024 * 1024;
+    private const long MaxWipoRequestBodySizeBytes = (4L * 1024 * 1024 * 1024) - 1;
     private const int MaxWipoLogPayloadLength = 800;
     private const string PendingTranscriptionCacheKeyPrefix = "workflow:transcription:pending:";
     private static readonly Regex UuidPattern = new(
@@ -186,7 +186,7 @@ public class TranscriptionController(
     }
 
     [HttpPost("save-recording")]
-    [RequestSizeLimit(500_000_000)] // 500 MB
+    [RequestSizeLimit(MaxWipoRequestBodySizeBytes)] // 4 GB minus one byte
     public async Task<IActionResult> SaveRecordingAsync([FromForm] SaveRecordingInput input)
     {
         if (input.File == null || input.File.Length == 0)
@@ -299,54 +299,131 @@ public class TranscriptionController(
         }
 
         var normalizedSourceReferenceId = NormalizeSourceReferenceIdOrNull(input.SourceReferenceId);
-        var sourceReferenceId = normalizedSourceReferenceId ?? Guid.NewGuid().ToString();
         if (normalizedSourceReferenceId == null)
         {
-            _logger.LogWarning(
-                "Incoming sourceReferenceId was missing or invalid. Regenerated UUID. OriginalValue={OriginalValue}, GeneratedValue={GeneratedValue}",
-                input.SourceReferenceId,
-                sourceReferenceId
-            );
+            return BadRequest(new
+            {
+                message = "sourceReferenceId is required and must be a valid UUID."
+            });
         }
-        var language = string.IsNullOrWhiteSpace(input.Language) ? "en" : input.Language;
-        var inputFormat = string.IsNullOrWhiteSpace(input.InputFormat)
-            ? NormalizeExtension(null, input.File.FileName)
-            : NormalizeExtension(input.InputFormat, input.File.FileName);
-        var uploadedDocumentExtension = NormalizeDocumentExtension(input.File.FileName);
 
-        var staged = await GetPendingTranscriptionAsync(sourceReferenceId) ?? new PendingTranscriptionCacheItem
+        var sourceReferenceId = normalizedSourceReferenceId;
+        var language = string.IsNullOrWhiteSpace(input.Language) ? "en" : input.Language.Trim();
+        var existing = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
+        if (existing != null)
+        {
+            await SetPendingTranscriptionAsync(new PendingTranscriptionCacheItem
+            {
+                SourceReferenceId = sourceReferenceId,
+                TranscriptionId = existing.Id,
+                Title = existing.Title,
+                Description = existing.Description,
+                IsPublic = existing.IsPublic,
+                PublishedToWebCast = existing.PublishedToWebCast,
+                DateOfTranscription = existing.DateOfTranscription,
+                EventDate = existing.EventDate,
+                MediaFile = existing.MediaFile,
+                Transcript = existing.Transcript,
+                Language = existing.Language,
+                InputFormat = existing.InputeFormat,
+                InputSource = existing.InputSource,
+                Status = existing.Status,
+                DocumentExtension = existing.DocumentExtension,
+                LinkJson = existing.LinkJson,
+                LinkSrt = existing.LinkSrt,
+                LinkHtml = existing.LinkHtml,
+                LinkTxt = existing.LinkTxt,
+                LinkDocx = existing.LinkDocx,
+                LinkVerbatimDocx = existing.LinkVerbatimDocx,
+                LastUpdatedUtc = DateTime.UtcNow
+            });
+
+            return Accepted(new
+            {
+                message = "Transcription submission already exists; no duplicate job was queued.",
+                transcriptionId = existing.Id,
+                sourceReferenceId,
+                status = existing.Status,
+                statusUrl = $"/api/workflow/transcription/submission-status?sourceReferenceId={Uri.EscapeDataString(sourceReferenceId)}",
+                upstreamStatusUrl = $"/api/workflow/transcription/transcription-status?sourceReferenceId={Uri.EscapeDataString(sourceReferenceId)}&language={Uri.EscapeDataString(existing.Language ?? language)}"
+            });
+        }
+
+        PendingTranscriptionCacheItem staged;
+        TranscriptionDto queuedRecord;
+
+        try
+        {
+            queuedRecord = await _transcriptionAppService.CreateAsync(new CreateUpdateTranscriptionDto
+            {
+                Title = string.IsNullOrWhiteSpace(input.Title) ? "Untitled Transcription" : input.Title.Trim(),
+                Description = input.Description ?? string.Empty,
+                IsPublic = input.IsPublic,
+                PublishedToWebCast = input.PublishedToWebCast,
+                DateOfTranscription = input.DateOfTranscription ?? input.EventDate ?? DateTime.UtcNow,
+                EventDate = input.EventDate,
+                MediaFile = input.File.FileName,
+                Language = language,
+                InputeFormat = NormalizeExtension(input.InputFormat, input.File.FileName),
+                Status = "Queued",
+                InputSource = input.InputSource,
+                SourceReferenceId = sourceReferenceId,
+                DocumentExtension = NormalizeDocumentExtension(input.File.FileName),
+                Transcript = input.Transcript ?? string.Empty
+            });
+        }
+        catch (Exception ex)
+        {
+            var concurrentExisting = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
+            if (concurrentExisting != null)
+            {
+                return Accepted(new
+                {
+                    message = "Transcription submission already exists; no duplicate job was queued.",
+                    transcriptionId = concurrentExisting.Id,
+                    sourceReferenceId,
+                    status = concurrentExisting.Status
+                });
+            }
+
+            _logger.LogError(ex, "Failed to create durable transcription job. SourceReferenceId={SourceReferenceId}", sourceReferenceId);
+            return StatusCode(503, new
+            {
+                message = "Unable to create the transcription job. Please retry.",
+                sourceReferenceId
+            });
+        }
+
+        staged = await GetPendingTranscriptionAsync(sourceReferenceId) ?? new PendingTranscriptionCacheItem
         {
             SourceReferenceId = sourceReferenceId
         };
 
-        staged.TranscriptionId = input.TranscriptionId ?? staged.TranscriptionId;
-        staged.Title = string.IsNullOrWhiteSpace(input.Title) ? (staged.Title ?? "Untitled Transcription") : input.Title.Trim();
-        staged.Description = input.Description ?? staged.Description;
+        staged.TranscriptionId = queuedRecord.Id;
+        staged.Title = string.IsNullOrWhiteSpace(input.Title) ? "Untitled Transcription" : input.Title.Trim();
+        staged.Description = input.Description ?? string.Empty;
         staged.IsPublic = input.IsPublic;
         staged.PublishedToWebCast = input.PublishedToWebCast;
-        staged.DateOfTranscription = input.DateOfTranscription ?? input.EventDate ?? staged.DateOfTranscription ?? DateTime.UtcNow;
-        staged.EventDate = input.EventDate ?? staged.EventDate;
+        staged.DateOfTranscription = input.DateOfTranscription ?? input.EventDate ?? DateTime.UtcNow;
+        staged.EventDate = input.EventDate;
         staged.MediaFile = input.File.FileName;
-        // Do not retain the raw request file in app memory or distributed cache.
-        staged.DocumentData = null;
-        staged.DocumentExtension = uploadedDocumentExtension;
-        staged.Transcript = input.Transcript ?? staged.Transcript;
+        staged.Transcript = input.Transcript ?? string.Empty;
         staged.Language = language;
-        staged.InputFormat = inputFormat;
+        staged.InputFormat = NormalizeExtension(input.InputFormat, input.File.FileName);
         staged.InputSource = input.InputSource;
         staged.Status = "Queued";
         staged.LastUpdatedUtc = DateTime.UtcNow;
 
         await SetPendingTranscriptionAsync(staged);
 
-        var stagedFilePath = await SaveQueuedSubmissionFileAsync(input.File, sourceReferenceId, inputFormat);
+        var stagedFilePath = await SaveQueuedSubmissionFileAsync(input.File, sourceReferenceId, input.InputFormat);
 
         await _backgroundJobManager.EnqueueAsync(new SubmitToWipoBackgroundJobArgs
         {
-            TranscriptionId = input.TranscriptionId,
+            TranscriptionId = queuedRecord.Id,
             SourceReferenceId = sourceReferenceId,
             Language = language,
-            InputFormat = inputFormat,
+            InputFormat = NormalizeExtension(input.InputFormat, input.File.FileName),
             FilePath = stagedFilePath,
             FileName = input.File.FileName,
             FileContentType = input.File.ContentType
@@ -585,21 +662,48 @@ public class TranscriptionController(
 
         using (var json = JsonDocument.Parse(payload))
         {
-            var first = json.RootElement.ValueKind == JsonValueKind.Array
-                ? json.RootElement.EnumerateArray().FirstOrDefault()
-                : json.RootElement;
+            if (json.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                using var enumerator = json.RootElement.EnumerateArray();
+                if (!enumerator.MoveNext())
+                {
+                    _logger.LogInformation(
+                        "WIPO returned no status record for source reference. SourceReferenceId={SourceReferenceId}",
+                        sourceReferenceId
+                    );
+                    return;
+                }
 
-            parsedStatus = GetJsonStringProperty(first, "status");
-            parsedPercent = GetJsonNumberProperty(first, "percent")
-                ?? GetJsonNumberProperty(first, "percentage")
-                ?? GetJsonNumberProperty(first, "progress")
-                ?? GetJsonNumberProperty(first, "completion");
-            linkJson = GetTranscriptResultLink(first, "link_json");
-            linkSrt = GetTranscriptResultLink(first, "link_srt");
-            linkHtml = GetTranscriptResultLink(first, "link_html");
-            linkTxt = GetTranscriptResultLink(first, "link_txt");
-            linkDocx = GetTranscriptResultLink(first, "link_docx");
-            linkVerbatimDocx = GetTranscriptResultLink(first, "link_verbatimdocx");
+                var first = enumerator.Current;
+
+                parsedStatus = GetJsonStringProperty(first, "status");
+                parsedPercent = GetJsonNumberProperty(first, "percent")
+                    ?? GetJsonNumberProperty(first, "percentage")
+                    ?? GetJsonNumberProperty(first, "progress")
+                    ?? GetJsonNumberProperty(first, "completion");
+                linkJson = GetTranscriptResultLink(first, "link_json");
+                linkSrt = GetTranscriptResultLink(first, "link_srt");
+                linkHtml = GetTranscriptResultLink(first, "link_html");
+                linkTxt = GetTranscriptResultLink(first, "link_txt");
+                linkDocx = GetTranscriptResultLink(first, "link_docx");
+                linkVerbatimDocx = GetTranscriptResultLink(first, "link_verbatimdocx");
+            }
+            else
+            {
+                var first = json.RootElement;
+
+                parsedStatus = GetJsonStringProperty(first, "status");
+                parsedPercent = GetJsonNumberProperty(first, "percent")
+                    ?? GetJsonNumberProperty(first, "percentage")
+                    ?? GetJsonNumberProperty(first, "progress")
+                    ?? GetJsonNumberProperty(first, "completion");
+                linkJson = GetTranscriptResultLink(first, "link_json");
+                linkSrt = GetTranscriptResultLink(first, "link_srt");
+                linkHtml = GetTranscriptResultLink(first, "link_html");
+                linkTxt = GetTranscriptResultLink(first, "link_txt");
+                linkDocx = GetTranscriptResultLink(first, "link_docx");
+                linkVerbatimDocx = GetTranscriptResultLink(first, "link_verbatimdocx");
+            }
         }
 
         var transcription = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
@@ -1600,6 +1704,11 @@ public class TranscriptionController(
 
     private static double? GetJsonNumberProperty(JsonElement element, string propertyName)
     {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
         if (!element.TryGetProperty(propertyName, out var value))
         {
             return null;

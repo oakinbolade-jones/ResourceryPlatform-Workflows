@@ -40,9 +40,11 @@ public class Program
                     new DefaultAzureCredential()
                 );
             }
+            var maxUploadSizeBytes = builder.Configuration.GetValue<long?>("Upload:MaxRequestBodySizeBytes")
+                ?? ((4L * 1024 * 1024 * 1024) - 1);
             builder.Services.Configure<FormOptions>(options =>
             {
-                options.MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024;
+                options.MultipartBodyLengthLimit = maxUploadSizeBytes;
                 options.ValueLengthLimit = int.MaxValue;
             });
 

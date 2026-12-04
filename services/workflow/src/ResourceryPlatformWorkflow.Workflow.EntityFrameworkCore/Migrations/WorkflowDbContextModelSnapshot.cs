@@ -19,7 +19,7 @@ namespace ResourceryPlatformWorkflow.Workflow.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("_Abp_DatabaseProvider", EfCoreDatabaseProvider.SqlServer)
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.5")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1266,7 +1266,9 @@ namespace ResourceryPlatformWorkflow.Workflow.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SourceReferenceId");
+                    b.HasIndex("SourceReferenceId")
+                        .IsUnique()
+                        .HasFilter("[SourceReferenceId] IS NOT NULL");
 
                     b.HasIndex("TenantId");
 

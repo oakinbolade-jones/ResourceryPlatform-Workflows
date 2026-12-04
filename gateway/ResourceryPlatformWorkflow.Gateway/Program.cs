@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Scalar.AspNetCore;
 
 namespace ResourceryPlatformWorkflow.Gateway;
@@ -36,6 +38,15 @@ internal class Program
                     .AllowAnyMethod()
                     .AllowCredentials();
             });
+        });
+
+        var maxUploadSizeBytes = builder.Configuration.GetValue<long?>("Upload:MaxRequestBodySizeBytes")
+            ?? ((4L * 1024 * 1024 * 1024) - 1);
+
+        builder.Services.Configure<FormOptions>(options =>
+        {
+            options.MultipartBodyLengthLimit = maxUploadSizeBytes;
+            options.ValueLengthLimit = int.MaxValue;
         });
 
         builder
