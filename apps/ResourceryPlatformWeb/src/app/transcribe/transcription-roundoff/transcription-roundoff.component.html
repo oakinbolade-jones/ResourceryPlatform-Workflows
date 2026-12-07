@@ -1,8 +1,8 @@
 <div class="container bg-white min-vh-50 p-5 border border-success rounded transcription-page">
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div>
-      <h2 class="fw-bold fs-3 mb-1">Transcription Round-Off</h2>
-      <p class="mb-0 text-muted">Preview the latest Round-Off mail template and send it to the distribution group.</p>
+      <h2 class="fw-bold fs-3 mb-1">Transcription Round-Up</h2>
+      <p class="mb-0 text-muted">Preview the latest Round-Up mail template and send it to the distribution group.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
       <a class="btn btn-outline-success rounded-5 px-4" routerLink="/transcribe/distribution">
@@ -24,12 +24,12 @@
     </button>
     <button type="button" class="btn btn-success rounded-5 px-4" (click)="sendRoundOff()" [disabled]="sending">
       <i class="fa fa-paper-plane me-2" aria-hidden="true"></i>
-      {{ sending ? 'Sending...' : 'Send Round-Off Mail' }}
+      {{ sending ? 'Sending...' : 'Send Round-Up Mail' }}
     </button>
   </div>
 
   <div class="roundoff-preview-shell border border-success rounded bg-light p-3">
     <div *ngIf="previewLoading" class="text-center text-muted py-5">Loading the latest template preview...</div>
-    <iframe *ngIf="!previewLoading && previewHtml" class="roundoff-preview-frame" [srcdoc]="previewHtml" title="Round-Off template preview"></iframe>
+    <iframe *ngIf="!previewLoading && previewHtml" class="roundoff-preview-frame" [srcdoc]="previewHtml" title="Round-Up template preview"></iframe>
   </div>
 </div>

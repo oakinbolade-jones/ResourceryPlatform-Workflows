@@ -1,7 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { TranscriptionDistributionService } from '../../proxy/workflow/transcriptions';
-import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-transcription-roundoff',
@@ -16,8 +14,7 @@ export class TranscriptionRoundOffComponent implements OnInit {
   success: string | null = null;
 
   constructor(
-    private distributionService: TranscriptionDistributionService,
-    private http: HttpClient
+    private distributionService: TranscriptionDistributionService
   ) {}
 
   ngOnInit(): void {
@@ -28,12 +25,8 @@ export class TranscriptionRoundOffComponent implements OnInit {
     this.previewLoading = true;
     this.error = null;
     this.success = null;
-    this.http
-      .post(
-        `${environment.apis.default.url}/api/workflow/transcription-distribution/round-off/preview`,
-        {},
-        { responseType: 'text' }
-      )
+    this.distributionService
+      .previewRoundOffTemplate()
       .subscribe({
         next: (html) => {
           this.previewHtml = html;

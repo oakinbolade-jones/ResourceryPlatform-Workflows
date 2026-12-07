@@ -183,11 +183,11 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         {
             recipients = emails,
             templateName = "TranscriptionRoundOff",
-            subject = "Programme Round-Off",
+            subject = "Programme Round-Up",
             model = new Dictionary<string, string>
             {
                 ["displayName"] = "Directors",
-                ["title"] = "Programme Round-Off",
+                ["title"] = "Programme Round-Up",
                 ["transcriptionLink"] = "http://smartserve.ecowas.int/transcribe/list",
                 ["footerImageUrl"] = footerImageUrl
             },
@@ -231,11 +231,11 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         {
             recipients = Array.Empty<string>(),
             templateName = "TranscriptionRoundOff",
-            subject = "Programme Round-Off",
+            subject = "Programme Round-Up",
             model = new Dictionary<string, string>
             {
                 ["displayName"] = "Directors",
-                ["title"] = "Programme Round-Off",
+                ["title"] = "Programme Round-Up",
                 ["transcriptionLink"] = "http://smartserve.ecowas.int/transcribe/list",
                 ["footerImageUrl"] = footerImageUrl
             },
@@ -297,7 +297,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
     {
         recipients = emails,
         templateName = "TranscriptionRoundOff",
-        subject = $"Programme Round-Off: {BuildDisplayTitle(transcription)}",
+        subject = $"Programme Round-Up: {BuildDisplayTitle(transcription)}",
         model = new Dictionary<string, string>
         {
             ["displayName"] = "Directors",

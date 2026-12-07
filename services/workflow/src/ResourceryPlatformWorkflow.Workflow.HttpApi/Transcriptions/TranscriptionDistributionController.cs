@@ -54,4 +54,12 @@ public class TranscriptionDistributionController(ITranscriptionDistributionAppSe
         var html = await appService.PreviewRoundOffAsync();
         return Content(html, "text/html", Encoding.UTF8);
     }
+
+    [HttpGet("round-off/preview")]
+    [AllowAnonymous]
+    public async Task<IActionResult> PreviewRoundOffGetAsync()
+    {
+        var html = await appService.PreviewRoundOffAsync();
+        return Content(html, "text/html", Encoding.UTF8);
+    }
 }
