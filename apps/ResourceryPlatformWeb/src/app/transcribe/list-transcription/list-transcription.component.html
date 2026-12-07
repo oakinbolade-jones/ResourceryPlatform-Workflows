@@ -122,17 +122,17 @@
                 <i class="fa fa-ellipsis-v" aria-hidden="true"></i>
               </button>
               <div ngbDropdownMenu class="dropdown-menu dropdown-menu-end">
-                <button *ngIf="hasTranscriptionViewPermission" ngbDropdownItem type="button"
+                <button *ngIf="canViewTranscription(item)" ngbDropdownItem type="button"
                   class="d-flex align-items-center py-2" [routerLink]="['/transcribe/view', item.id]">
                   <i class="fa fa-eye me-3" aria-hidden="true"></i>
                   {{ 'Administration::Transcription:ViewLabel' | abpLocalization }}
                 </button>
-                <button *ngIf="hasTranscriptionUpdatePermission" ngbDropdownItem type="button"
+                <button *ngIf="canEditTranscription(item)" ngbDropdownItem type="button"
                   class="d-flex align-items-center py-2" [routerLink]="['/transcribe/edit', item.id]">
                   <i class="fa fa-pencil me-3" aria-hidden="true"></i>
                   {{ 'Administration::Transcription:EditLabel' | abpLocalization }}
                 </button>
-                <button *ngIf="hasTranscriptionDeletePermission" ngbDropdownItem type="button"
+                <button *ngIf="canDeleteTranscription(item)" ngbDropdownItem type="button"
                   class="d-flex align-items-center  py-2" (click)="deleteTranscription(item)"
                   [disabled]="deletingId === item.id">
                   <i class="fa fa-trash me-3" aria-hidden="true"></i>
@@ -143,7 +143,7 @@
                   Share
                 </button>
                 <button
-                  *ngIf="!hasTranscriptionViewPermission && !hasTranscriptionUpdatePermission && !hasTranscriptionDeletePermission"
+                  *ngIf="!canViewTranscription(item) && !canEditTranscription(item) && !canDeleteTranscription(item)"
                   ngbDropdownItem
                   type="button"
                   disabled

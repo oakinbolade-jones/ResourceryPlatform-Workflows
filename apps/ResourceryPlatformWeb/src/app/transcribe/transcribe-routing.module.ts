@@ -34,7 +34,7 @@ const routes: Routes = [
   {
     path: 'view/:id',
     component: ViewTranscriptionComponent,
-    canActivate: [authGuard],
+    // canActivate: [authGuard, permissionGuard],
     data: {
       layout: eLayoutType.application,
       title: 'Administration::ViewTranscription',

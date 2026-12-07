@@ -72,7 +72,7 @@ public class TranscriptionAppService(
         return Map(transcription);
     }
 
-    [AllowAnonymous]
+    [Authorize]
     public async Task<TranscriptionDto> UpdateAsync(Guid id, UpdateTranscriptionDto input)
     {
         Check.NotNull(input, nameof(input));
@@ -84,6 +84,8 @@ public class TranscriptionAppService(
         {
             throw TranscriptionException.NotFound(id);
         }
+
+        EnsureCanManageTranscription(transcription);
 
         transcription.SetTitle(input.Title);
         transcription.SetDescription(input.Description);
@@ -111,11 +113,18 @@ public class TranscriptionAppService(
         return Map(transcription);
     }
 
-    [AllowAnonymous]
+    [Authorize]
     //[Authorize(WorkflowPermissions.Transcriptions.Delete)]
-    public Task DeleteAsync(Guid id)
+    public async Task DeleteAsync(Guid id)
     {
-        return _transcriptionManager.DeleteAsync(id);
+        var transcription = await _transcriptionRepository.FindAsync(id);
+        if (transcription == null)
+        {
+            throw TranscriptionException.NotFound(id);
+        }
+
+        EnsureCanManageTranscription(transcription);
+        await _transcriptionManager.DeleteAsync(id);
     }
 
     [AllowAnonymous]
@@ -288,6 +297,36 @@ public class TranscriptionAppService(
         var dto = Map(transcription);
         dto.DocumentData = null;
         return dto;
+    }
+
+    private void EnsureCanManageTranscription(Transcription transcription)
+    {
+        if (IsDcpAdministrator())
+        {
+            return;
+        }
+
+        if (!CurrentUser.Id.HasValue || transcription.CreatorId != CurrentUser.Id.Value)
+        {
+            throw new UserFriendlyException("You are not allowed to modify this transcription.");
+        }
+    }
+
+    private bool IsDcpAdministrator()
+    {
+        return (CurrentUser.Roles ?? Array.Empty<string>())
+            .Any(role =>
+            {
+                var normalized = role?.Trim();
+                if (string.IsNullOrWhiteSpace(normalized))
+                {
+                    return false;
+                }
+
+                return normalized.Contains("dcp", StringComparison.OrdinalIgnoreCase)
+                    && (normalized.Contains("administrator", StringComparison.OrdinalIgnoreCase)
+                        || normalized.Contains("admin", StringComparison.OrdinalIgnoreCase));
+            });
     }
 
     private static string DeriveLinkToVideo(string explicitLinkToVideo, string linkJson, string linkHtml)

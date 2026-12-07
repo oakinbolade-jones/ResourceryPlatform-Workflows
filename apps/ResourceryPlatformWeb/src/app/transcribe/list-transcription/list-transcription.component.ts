@@ -1,5 +1,5 @@
 import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
-import { LocalizationService, PermissionService } from '@abp/ng.core';
+import { ConfigStateService, LocalizationService, PermissionService } from '@abp/ng.core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranscriptionDto, TranscriptionService, TranscriptionDistributionDto, TranscriptionDistributionService } from '../../proxy/workflow/transcriptions';
 @Component({
@@ -23,6 +23,8 @@ export class ListTranscriptionComponent implements OnInit {
   hasTranscriptionViewPermission = false;
   hasTranscriptionUpdatePermission = false;
   hasTranscriptionDeletePermission = false;
+  currentUserId: string | null = null;
+  isDcpAdministrator = false;
   pendingDeleteItem: TranscriptionDto | null = null;
   deleteConfirmationTitle = '';
   actionLabel = 'Action';
@@ -43,6 +45,7 @@ export class ListTranscriptionComponent implements OnInit {
 
   constructor(
     private transcriptionService: TranscriptionService,
+    private configStateService: ConfigStateService,
     private permissionService: PermissionService,
     private localizationService: LocalizationService,
     private modalService: NgbModal,
@@ -57,6 +60,7 @@ export class ListTranscriptionComponent implements OnInit {
     this.hasTranscriptionViewPermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.View');
     this.hasTranscriptionUpdatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Update');
     this.hasTranscriptionDeletePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Delete');
+    this.resolveCurrentUserContext();
     this.loadTranscriptions();
 
   }
@@ -93,7 +97,7 @@ export class ListTranscriptionComponent implements OnInit {
   }
 
   deleteTranscription(item: TranscriptionDto): void {
-    if (!item?.id || this.deletingId) {
+    if (!item?.id || this.deletingId || !this.canDeleteTranscription(item)) {
       return;
     }
 
@@ -121,6 +125,13 @@ export class ListTranscriptionComponent implements OnInit {
     }
 
     const item = this.pendingDeleteItem;
+    if (!this.canDeleteTranscription(item)) {
+      this.error = 'You are not allowed to delete this transcription.';
+      this.pendingDeleteItem = null;
+      this.deleteConfirmationTitle = '';
+      return;
+    }
+
     const itemId = item.id;
     if (!itemId) {
       return;
@@ -202,6 +213,44 @@ export class ListTranscriptionComponent implements OnInit {
 
   selectedRecipientCount(): number {
     return this.selectedDistributionIds.size + this.selectedRecipientEmails.size;
+  }
+
+  canViewTranscription(item: TranscriptionDto): boolean {
+    return !!item?.id;
+  }
+
+  canEditTranscription(item: TranscriptionDto): boolean {
+    return this.isDcpAdministrator || this.isTranscriptOwner(item);
+  }
+
+  canDeleteTranscription(item: TranscriptionDto): boolean {
+    return this.isDcpAdministrator || this.isTranscriptOwner(item);
+  }
+
+  private isTranscriptOwner(item: TranscriptionDto): boolean {
+    const creatorId = this.normalizeId(item?.creatorId);
+    const currentUserId = this.normalizeId(this.currentUserId);
+    return !!creatorId && !!currentUserId && creatorId === currentUserId;
+  }
+
+  private resolveCurrentUserContext(): void {
+    const currentUser = this.configStateService.getOne('currentUser');
+    this.currentUserId = currentUser?.id ?? null;
+
+    const roles = (currentUser?.roles ?? []) as string[];
+    this.isDcpAdministrator = roles.some(role => this.isDcpAdministratorRole(role));
+  }
+
+  private isDcpAdministratorRole(role: string | null | undefined): boolean {
+    const value = (role ?? '').trim().toLowerCase();
+    if (!value) return false;
+
+    // Matches role names like "DCP Administrator" and close variants.
+    return value.includes('dcp') && (value.includes('administrator') || value.includes('admin'));
+  }
+
+  private normalizeId(value: string | null | undefined): string {
+    return (value ?? '').trim().toLowerCase();
   }
 
   shareTranscription(modal: { close: () => void }): void {
