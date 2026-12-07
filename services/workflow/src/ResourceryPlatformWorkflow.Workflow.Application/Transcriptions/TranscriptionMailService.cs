@@ -76,9 +76,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
 
     private async Task SendMailAsync(string[] emails, Transcription transcription, params string[] attachments)
     {
-        var baseUrl = _configuration["Services:Mailing:BaseUrl"]?.TrimEnd('/')
-            ?? _configuration["RemoteServices:Mailing:BaseUrl"]?.TrimEnd('/')
-            ?? "http://localhost:7005";
+        var baseUrl = GetMailingBaseUrl();
 
         var attachmentDtos = new List<object>();
         foreach (var attachmentPath in attachments)
@@ -152,9 +150,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
 
     private async Task SendRoundOffMailAsync(string[] emails)
     {
-        var baseUrl = _configuration["Services:Mailing:BaseUrl"]?.TrimEnd('/')
-            ?? _configuration["RemoteServices:Mailing:BaseUrl"]?.TrimEnd('/')
-            ?? "http://localhost:7005";
+        var baseUrl = GetMailingBaseUrl();
 
         var footerImageUrl = _configuration["Transcription:FooterImageUrl"]?.Trim()
             ?? "http://smartserve.ecowas.int/assets/images/logo/smartServeFooter.png";
@@ -284,10 +280,28 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         }
     }
 
-    private string GetMailingBaseUrl() =>
-        _configuration["Services:Mailing:BaseUrl"]?.TrimEnd('/')
-        ?? _configuration["RemoteServices:Mailing:BaseUrl"]?.TrimEnd('/')
-        ?? "http://localhost:7005";
+    private string GetMailingBaseUrl()
+    {
+        var candidates = new[]
+        {
+            _configuration["Services:Mailing:BaseUrl"],
+            _configuration["RemoteServices:Mailing:BaseUrl"],
+            _configuration["RemoteServices:MailingService:BaseUrl"],
+            "http://api.smartserve.ecowas.int",
+            _configuration["RemoteServices:Default:BaseUrl"],
+            "http://localhost:7005"
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(candidate))
+            {
+                return candidate.TrimEnd('/');
+            }
+        }
+
+        return "http://localhost:7005";
+    }
 
     private string GetFooterImageUrl() =>
         _configuration["Transcription:FooterImageUrl"]?.Trim()

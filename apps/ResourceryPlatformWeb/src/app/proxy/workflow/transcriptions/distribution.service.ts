@@ -50,7 +50,11 @@ export class TranscriptionDistributionService {
 
   previewRoundOffTemplate = (config?: Partial<Rest.Config>) =>
     this.restService.request<any, string>(
-      { method: 'POST', url: '/api/workflow/transcription-distribution/round-off/preview' },
+      {
+        method: 'POST',
+        url: '/api/workflow/transcription-distribution/round-off/preview',
+        responseType: 'text' as 'json',
+      },
       { apiName: this.apiName, ...config }
     );
 

@@ -35,6 +35,7 @@ public class MailingApplicationModule : AbpModule
             ?? Environment.GetEnvironmentVariable("MICROSOFTGRAPH_SENDERADDRESS")
             ?? graphOptions.SenderAddress;
 
+          
         context.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(graphOptions));
 
         context.Services.AddAutoMapperObjectMapper<MailingApplicationModule>();
