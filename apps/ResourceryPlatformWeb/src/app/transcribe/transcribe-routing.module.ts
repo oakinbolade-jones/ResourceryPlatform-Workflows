@@ -7,6 +7,8 @@ import { ListTranscriptionComponent } from './list-transcription/list-transcript
 import { TranscribeComponent } from './transcribe.component';
 import { ViewTranscriptionComponent } from './view-transcription/view-transcription.component';
 import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
+import { TranscriptionDistributionComponent } from './transcription-distribution/transcription-distribution.component';
+import { TranscriptionRoundOffComponent } from './transcription-roundoff/transcription-roundoff.component';
 
 const routes: Routes = [
   {
@@ -32,7 +34,7 @@ const routes: Routes = [
   {
     path: 'view/:id',
     component: ViewTranscriptionComponent,
-    canActivate: [authGuard, permissionGuard],
+    canActivate: [authGuard],
     data: {
       layout: eLayoutType.application,
       title: 'Administration::ViewTranscription',
@@ -65,6 +67,24 @@ const routes: Routes = [
     data: {
       layout: eLayoutType.application,
       title: 'Administration::TranscribeStatus',
+    },
+  },
+  {
+    path: 'distribution',
+    component: TranscriptionDistributionComponent,
+    canActivate: [authGuard, permissionGuard],
+    data: {
+      layout: eLayoutType.application,
+      title: 'Administration::Transcription:DistributionPageTitle',
+    },
+  },
+  {
+    path: 'round-off',
+    component: TranscriptionRoundOffComponent,
+    canActivate: [authGuard, permissionGuard],
+    data: {
+      layout: eLayoutType.application,
+      title: 'Administration::Transcription:RoundOffPageTitle',
     },
   },
 ];

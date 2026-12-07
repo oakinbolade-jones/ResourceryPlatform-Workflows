@@ -17,9 +17,19 @@
         {{ 'Administration::Transcription:RequestLabel' | abpLocalization }}
       </a>
 
-      <a *ngIf="hasTranscriptionCreatePermission" class="btn btn-success rounded-5 px-4" routerLink="/transcribe">
+      <a *ngIf="hasTranscriptionCreatePermission" class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe">
         <i class="fa fa-plus me-2" aria-hidden="true"></i>
         {{ 'Administration::Transcription:NewLabel' | abpLocalization }}
+      </a>
+
+      <a class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe/distribution">
+        <i class="fa fa-share-alt me-2" aria-hidden="true"></i>
+        {{ 'Administration::Transcription:DistributionListLabel' | abpLocalization }}
+      </a>
+
+      <a class="btn btn-success rounded-5 px-4" routerLink="/transcribe/round-off">
+        <i class="fa fa-envelope me-2" aria-hidden="true"></i>
+        Round-Off
       </a>
     </div>
   </div>
@@ -48,7 +58,7 @@
           abpLocalization }}</label>
         <input id="searchTitle" type="text" class="form-control border border-success rounded-0" [value]="searchTitle"
           (input)="onTitleSearch(($any($event.target).value ?? '').toString())"
-          [placeholder]="'Administration::Transcription:TitlePlaceholder' | abpLocalization" />
+          [placeholder]="'Administration::Transcription:TitlePlaceHolder' | abpLocalization" />
       </div>
       <div class="col-12 col-md-3">
         <label for="searchDateFrom" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:DateFromLabel' | abpLocalization }}</label>
@@ -127,6 +137,10 @@
                   [disabled]="deletingId === item.id">
                   <i class="fa fa-trash me-3" aria-hidden="true"></i>
                   {{ deletingId === item.id ? ('Administration::Transcription:DeleteConfirmationDeletingLabel' | abpLocalization) : ('Administration::Transcription:DeleteLabel' | abpLocalization) }}
+                </button>
+                <button ngbDropdownItem type="button" class="d-flex align-items-center py-2" (click)="openShareModal(item)">
+                  <i class="fa fa-share-alt me-3" aria-hidden="true"></i>
+                  Share
                 </button>
                 <button
                   *ngIf="!hasTranscriptionViewPermission && !hasTranscriptionUpdatePermission && !hasTranscriptionDeletePermission"
@@ -219,6 +233,63 @@
       {{ deletingId === pendingDeleteItem?.id
         ? ('Administration::Transcription:DeleteConfirmationDeletingLabel' | abpLocalization)
         : ('Administration::Transcription:DeleteConfirmationDeleteLabel' | abpLocalization) }}
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #shareTranscriptionModal let-modal>
+  <div class="modal-header border-0 pb-2">
+    <h4 class="modal-title fw-bold mb-0">Share transcription</h4>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <p class="fw-semibold mb-3">{{ sharingTranscription?.title || untitledTranscriptionLabel }}</p>
+
+    <label class="form-label fw-semibold">To</label>
+    <div class="recipient-input border border-success rounded p-2 mb-3">
+      <span *ngFor="let email of selectedRecipientEmails" class="recipient-pill">
+        {{ email }} <button type="button" (click)="removeRecipientEmail(email)" aria-label="Remove email">×</button>
+      </span>
+      <input class="recipient-draft" [(ngModel)]="recipientDraft" [ngModelOptions]="{standalone:true}"
+        (keydown.enter)="addRecipientDraft(); $event.preventDefault()"
+        (keydown.space)="$event.prevent && addRecipientDraft()" placeholder="Type an email and press Enter" />
+    </div>
+
+    <div class="mb-3">
+      <input type="text" class="form-control border border-success"
+        [(ngModel)]="recipientSearch" [ngModelOptions]="{standalone:true}"
+        placeholder="Search distribution list by name or email" />
+    </div>
+
+    <div *ngIf="distributionLoading" class="text-muted">Loading recipients...</div>
+    <div *ngIf="!distributionLoading && distributionRecipients.length === 0" class="text-muted">
+      No eligible distribution recipients found.
+    </div>
+    <div *ngIf="filteredDistributionRecipients.length > 0" class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr>
+          <th class="text-center" style="width:48px"><input type="checkbox" [checked]="isAllRecipientsSelected()" (change)="toggleAllRecipients(($any($event.target).checked))" /></th>
+          <th>Name</th><th>Email</th><th>Phone</th>
+        </tr></thead>
+        <tbody>
+          <tr *ngFor="let recipient of filteredDistributionRecipients">
+            <td class="text-center"><input type="checkbox" [checked]="isRecipientSelected(recipient.id)" (change)="toggleRecipient(recipient.id, $any($event.target).checked)" /></td>
+            <td>{{ recipient.firstName }} {{ recipient.surname }}</td><td>{{ recipient.email }}</td><td>{{ recipient.phoneNumber }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end mb-3">
+      <button type="button" class="btn btn-outline-success rounded-5 px-3 me-2" (click)="previewRoundOff()" [disabled]="previewLoading || !sharingTranscription">
+        {{ previewLoading ? 'Loading preview...' : 'Preview Round Off' }}
+      </button>
+    </div>
+  </div>
+  <div class="modal-footer border-0">
+    <button type="button" class="btn btn-outline-success" (click)="modal.dismiss()">Cancel</button>
+    <button type="button" class="btn btn-success" (click)="shareTranscription(modal)" [disabled]="sharing || selectedRecipientCount() === 0">
+      {{ sharing ? 'Sending...' : 'Send' }}
     </button>
   </div>
 </ng-template>

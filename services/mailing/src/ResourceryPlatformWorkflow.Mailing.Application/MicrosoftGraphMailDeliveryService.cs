@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Azure.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -39,6 +41,19 @@ public class MicrosoftGraphMailDeliveryService
 
         foreach (var recipient in recipients)
         {
+            var attachments = (request.Attachments ?? Array.Empty<MailAttachmentDto>())
+                .Where(x => !string.IsNullOrWhiteSpace(x.ContentBase64))
+                .Select<MailAttachmentDto, Attachment>(x => new FileAttachment
+                {
+                    OdataType = "#microsoft.graph.fileAttachment",
+                    Name = x.FileName,
+                    ContentType = x.ContentType,
+                    ContentBytes = Convert.FromBase64String(x.ContentBase64),
+                    ContentId = x.ContentId,
+                    IsInline = x.IsInline
+                })
+                .ToList();
+
             var message = new Message
             {
                 Subject = subject,
@@ -53,7 +68,8 @@ public class MicrosoftGraphMailDeliveryService
                     {
                         EmailAddress = new EmailAddress { Address = recipient }
                     }
-                ]
+                ],
+                Attachments = attachments
             };
 
             await graphClient.Users[_options.SenderAddress]

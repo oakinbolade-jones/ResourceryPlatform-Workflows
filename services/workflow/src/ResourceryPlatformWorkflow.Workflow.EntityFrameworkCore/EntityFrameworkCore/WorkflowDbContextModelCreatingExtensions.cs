@@ -482,6 +482,20 @@ public static class WorkflowDbContextModelCreatingExtensions
             b.HasIndex(x => x.TenantId);
         });
 
+        builder.Entity<TranscriptionDistribution>(b =>
+        {
+            b.ToTable(WorkflowDbProperties.DbTablePrefix + "TranscriptionDistributions", WorkflowDbProperties.DbSchema);
+            b.ConfigureByConvention();
+            b.ConfigureMultiTenant();
+            b.Property(x => x.Email).IsRequired().HasMaxLength(320);
+            b.Property(x => x.FirstName).HasMaxLength(100);
+            b.Property(x => x.Surname).HasMaxLength(100);
+            b.Property(x => x.PhoneNumber).HasMaxLength(50);
+            b.Property(x => x.ReceivesCompletionNotification).IsRequired();
+            b.HasIndex(x => x.Email);
+            b.HasIndex(x => x.TenantId);
+        });
+
 
 
     }

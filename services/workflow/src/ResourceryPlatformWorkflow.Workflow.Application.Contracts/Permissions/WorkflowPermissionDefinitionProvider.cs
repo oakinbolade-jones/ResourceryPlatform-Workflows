@@ -190,6 +190,30 @@ public class WorkflowPermissionDefinitionProvider : PermissionDefinitionProvider
             L("Permission:Workflow:Transcriptions:List")
         );
         
+        var transcriptionDistributionPermissions = workflowsGroup.AddPermission(
+            WorkflowPermissions.TranscriptionDistributions.Default,
+            L("Permission:Workflow:TranscriptionDistributions")
+        );
+        transcriptionDistributionPermissions.AddChild(
+            WorkflowPermissions.TranscriptionDistributions.Create,
+            L("Permission:Workflow:TranscriptionDistributions:Create")
+        );
+        transcriptionDistributionPermissions.AddChild(
+            WorkflowPermissions.TranscriptionDistributions.Update,
+            L("Permission:Workflow:TranscriptionDistributions:Update")
+        );
+        transcriptionDistributionPermissions.AddChild(
+            WorkflowPermissions.TranscriptionDistributions.Delete,
+            L("Permission:Workflow:TranscriptionDistributions:Delete")
+        );
+        transcriptionDistributionPermissions.AddChild(
+            WorkflowPermissions.TranscriptionDistributions.View,
+            L("Permission:Workflow:TranscriptionDistributions:View")
+        );
+        transcriptionDistributionPermissions.AddChild(
+            WorkflowPermissions.TranscriptionDistributions.List,
+            L("Permission:Workflow:TranscriptionDistributions:List")
+        );
     }
 
     private static LocalizableString L(string name)

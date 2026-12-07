@@ -233,6 +233,44 @@
       }
     }
   }
+
+  /* Recipient picker styles */
+  .recipient-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+
+    .recipient-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.5rem;
+      border: 1px solid #b7d9c3;
+      border-radius: 1rem;
+      background: #eff8f2;
+      color: #1f6b45;
+      font-size: 0.75rem;
+      white-space: nowrap;
+
+      .remove-recipient {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        margin-left: 0.5rem;
+        background: transparent;
+        border: none;
+        color: #1f6b45;
+        cursor: pointer;
+        transition: color 0.15s ease;
+
+        &:hover {
+          color: #0f5132;
+        }
+      }
+    }
+  }
 }
 
 .modal-backdrop {

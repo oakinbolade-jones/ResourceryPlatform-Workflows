@@ -90,6 +90,16 @@ public class WorkflowPermissions
         public const string List = Default + ".List";
     }
 
+    public static class TranscriptionDistributions
+    {
+        public const string Default = GroupName + ".TranscriptionDistributions";
+        public const string Create = Default + ".Create";
+        public const string Update = Default + ".Update";
+        public const string Delete = Default + ".Delete";
+        public const string View = Default + ".View";
+        public const string List = Default + ".List";
+    }
+
     public static string[] GetAll()
     {
         return ReflectionHelper.GetPublicConstantsRecursively(typeof(WorkflowPermissions));

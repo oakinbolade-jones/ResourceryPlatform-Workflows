@@ -20,7 +20,8 @@ public class MailingTemplateService : IMailingTemplateService
             ["ResetPassword"] = "TEMPLATE_MAIL_RESETPASSWORD.html",
             ["ForgotPassword"] = "TEMPLATE_MAIL_FORGOTPASSWORD.html",
             ["TranscriptionStarted"] = "TEMPLATE_MAIL_TRANSCRIPTIONSTARTED.html",
-            ["TranscriptionCompleted"] = "TEMPLATE_MAIL_TRANSCRIPTIONCOMPLETED.html"
+            ["TranscriptionCompleted"] = "TEMPLATE_MAIL_TRANSCRIPTIONCOMPLETED.html",
+            ["TranscriptionRoundOff"] = "TEMPLATE_MAIL_TRANSCRIPTIONROUNDOFF.html"
         };
 
     public string Render(string templateName, IReadOnlyDictionary<string, string> model)

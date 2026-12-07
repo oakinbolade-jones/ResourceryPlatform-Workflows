@@ -1,5 +1,5 @@
 import { NgModule } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { SharedModule } from '../shared/shared.module';
 import { TranscribeRoutingModule } from './transcribe-routing.module';
 import { TranscribeComponent } from './transcribe.component';
@@ -7,6 +7,8 @@ import { ListTranscriptionComponent } from './list-transcription/list-transcript
 import { ViewTranscriptionComponent } from './view-transcription/view-transcription.component';
 import { EditTranscriptionsComponent } from './edit-transcriptions/edit-transcriptions.component';
 import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
+import { TranscriptionDistributionComponent } from './transcription-distribution/transcription-distribution.component';
+import { TranscriptionRoundOffComponent } from './transcription-roundoff/transcription-roundoff.component';
 
 @NgModule({
   declarations: [
@@ -15,7 +17,9 @@ import { TranscribeStatusComponent } from './transcribe-status/transcribe-status
     ListTranscriptionComponent,
     EditTranscriptionsComponent,
     TranscribeStatusComponent,
+    TranscriptionDistributionComponent,
+    TranscriptionRoundOffComponent,
   ],
-  imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule],
+  imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule, FormsModule],
 })
 export class TranscribeModule {}

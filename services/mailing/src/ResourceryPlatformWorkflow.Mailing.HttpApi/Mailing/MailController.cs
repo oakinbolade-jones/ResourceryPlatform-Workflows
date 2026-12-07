@@ -25,4 +25,11 @@ public class MailController : MailingController
     {
         return _mailingAppService.SendAsync(input);
     }
+
+    [HttpPost("preview")]
+    [AllowAnonymous]
+    public Task<string> PreviewAsync(MailRequestDto input)
+    {
+        return _mailingAppService.PreviewAsync(input);
+    }
 }

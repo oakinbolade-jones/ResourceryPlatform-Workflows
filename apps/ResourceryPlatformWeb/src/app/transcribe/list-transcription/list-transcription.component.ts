@@ -1,7 +1,7 @@
 import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { LocalizationService, PermissionService } from '@abp/ng.core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranscriptionDto, TranscriptionService } from '../../proxy/workflow/transcriptions';
+import { TranscriptionDto, TranscriptionService, TranscriptionDistributionDto, TranscriptionDistributionService } from '../../proxy/workflow/transcriptions';
 @Component({
   selector: 'app-list-transcription',
   templateUrl: './list-transcription.component.html',
@@ -9,6 +9,7 @@ import { TranscriptionDto, TranscriptionService } from '../../proxy/workflow/tra
 })
 export class ListTranscriptionComponent implements OnInit {
   @ViewChild('deleteTranscriptionModal') deleteTranscriptionModal!: TemplateRef<unknown>;
+  @ViewChild('shareTranscriptionModal') shareTranscriptionModal!: TemplateRef<unknown>;
 
   loading = false;
   error: string | null = null;
@@ -27,6 +28,14 @@ export class ListTranscriptionComponent implements OnInit {
   actionLabel = 'Action';
   untitledTranscriptionLabel = 'Untitled transcription';
 
+  distributionRecipients: TranscriptionDistributionDto[] = [];
+  selectedDistributionIds = new Set<string>();
+  sharingTranscription: TranscriptionDto | null = null;
+  sharing = false;
+  distributionLoading = false;
+  recipientSearch = '';
+  recipientDraft = '';
+  selectedRecipientEmails = new Set<string>();
   totalCount = 0;
   page = 1;
   pageSize = 10;
@@ -36,7 +45,8 @@ export class ListTranscriptionComponent implements OnInit {
     private transcriptionService: TranscriptionService,
     private permissionService: PermissionService,
     private localizationService: LocalizationService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private distributionService: TranscriptionDistributionService
   ) {
     this.actionLabel = this.t('Administration::Transcription:ActionLabel', 'Action');
     this.untitledTranscriptionLabel = this.t('Administration::Transcription:UntitledTranscription', 'Untitled transcription');
@@ -132,6 +142,78 @@ export class ListTranscriptionComponent implements OnInit {
         this.pendingDeleteItem = null;
         this.deleteConfirmationTitle = '';
       },
+    });
+  }
+
+  openShareModal(item: TranscriptionDto): void {
+    this.sharingTranscription = item;
+    this.selectedDistributionIds.clear();
+    this.recipientDraft = '';
+    this.selectedRecipientEmails.clear();
+    this.distributionLoading = true;
+    this.distributionService.getList().subscribe({
+      next: recipients => {
+        this.distributionRecipients = recipients.filter(x => x.receivesCompletionNotification);
+        this.distributionLoading = false;
+        this.modalService.open(this.shareTranscriptionModal, { centered: true, size: 'lg' });
+      },
+      error: () => {
+        this.distributionLoading = false;
+        this.error = 'Unable to load distribution recipients.';
+      }
+    });
+  }
+
+  toggleRecipient(id: string, checked: boolean): void {
+    checked ? this.selectedDistributionIds.add(id) : this.selectedDistributionIds.delete(id);
+  }
+
+  toggleAllRecipients(checked: boolean): void {
+    this.selectedDistributionIds.clear();
+    if (checked) this.distributionRecipients.forEach(x => this.selectedDistributionIds.add(x.id));
+  }
+
+  isAllRecipientsSelected(): boolean {
+    return this.distributionRecipients.length > 0 && this.distributionRecipients.every(x => this.selectedDistributionIds.has(x.id));
+  }
+
+  isRecipientSelected(id: string): boolean {
+    return this.selectedDistributionIds.has(id);
+  }
+
+  get filteredDistributionRecipients(): TranscriptionDistributionDto[] {
+    const search = this.recipientSearch.trim().toLowerCase();
+    if (!search) return this.distributionRecipients;
+    return this.distributionRecipients.filter(recipient =>
+      `${recipient.firstName} ${recipient.surname} ${recipient.email}`.toLowerCase().includes(search)
+    );
+  }
+
+  addRecipientDraft(): void {
+    const email = this.recipientDraft.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    this.selectedRecipientEmails.add(email);
+    this.recipientDraft = '';
+  }
+
+  removeRecipientEmail(email: string): void {
+    this.selectedRecipientEmails.delete(email);
+  }
+
+  selectedRecipientCount(): number {
+    return this.selectedDistributionIds.size + this.selectedRecipientEmails.size;
+  }
+
+  shareTranscription(modal: { close: () => void }): void {
+    if (!this.sharingTranscription?.id || this.selectedRecipientCount() === 0) return;
+    this.sharing = true;
+    this.distributionService.share({
+      transcriptionId: this.sharingTranscription.id,
+      distributionIds: Array.from(this.selectedDistributionIds),
+      recipientEmails: Array.from(this.selectedRecipientEmails),
+    }).subscribe({
+      next: () => { this.sharing = false; modal.close(); },
+      error: () => { this.sharing = false; this.error = 'Unable to share transcription.'; }
     });
   }
 

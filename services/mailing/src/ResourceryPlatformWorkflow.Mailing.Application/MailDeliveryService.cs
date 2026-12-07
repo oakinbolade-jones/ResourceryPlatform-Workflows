@@ -22,7 +22,8 @@ public class MailDeliveryService
             Recipients = request.Recipients,
             TemplateName = request.TemplateName,
             Subject = request.Subject,
-            Model = request.Model
+            Model = request.Model,
+            Attachments = request.Attachments
         });
     }
 }

@@ -27,6 +27,7 @@ public class WorkflowDbContext(DbContextOptions<WorkflowDbContext> options)
     public DbSet<MeetingRequirement> MeetingRequirements { get; set; }
     public DbSet<MeetingItem> MeetingItems { get; set; }
     public DbSet<Transcription> Transcriptions { get; set; }
+    public DbSet<TranscriptionDistribution> TranscriptionDistributions { get; set; }
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

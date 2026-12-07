@@ -1,0 +1,101 @@
+<div class="container bg-white min-vh-50 p-5 border border-success rounded transcription-page">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 mb-4">
+    <div>
+      <h2 class="fw-bold fs-3 mb-1">{{ 'Administration::Transcription:DistributionPageTitle' | abpLocalization }}</h2>
+      <p class="mb-0 text-muted">{{ 'Administration::Transcription:DistributionPageDescription' | abpLocalization }}</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-success rounded-5 px-4" (click)="openCreateModal()">
+        <i class="fa fa-plus me-2" aria-hidden="true"></i>{{ 'Administration::Transcription:DistributionListAddRecipientLabel' | abpLocalization }}
+      </button>
+      <a class="btn btn-success rounded-5 px-4" routerLink="/transcribe/list">
+        <i class="fa fa-arrow-left me-2" aria-hidden="true"></i>
+        {{ 'Administration::Transcription:BackToTranscriptionListLabel' | abpLocalization }}
+      </a>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="alert alert-danger">{{ error }}</div>
+  <div *ngIf="loading" class="text-muted py-4">{{ 'Administration::Transcription:DistributionLoadingLabel' | abpLocalization }}</div>
+
+  <div *ngIf="!loading" class="table-responsive border rounded">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr>
+        <th>{{ 'Administration::Transcription:DistributionNameLabel' | abpLocalization }}</th>
+        <th>{{ 'Administration::Transcription:DistributionEmailLabel' | abpLocalization }}</th>
+        <th>{{ 'Administration::Transcription:DistributionPhoneLabel' | abpLocalization }}</th>
+        <th>{{ 'Administration::Transcription:DistributionNotificationsLabel' | abpLocalization }}</th>
+        <th class="text-end">{{ 'Administration::Actions' | abpLocalization }}</th>
+      </tr></thead>
+      <tbody>
+        <tr *ngFor="let recipient of recipients">
+          <td>{{ recipient.firstName }} {{ recipient.surname }}</td>
+          <td>{{ recipient.email }}</td>
+          <td>{{ recipient.phoneNumber || '—' }}</td>
+          <td>
+            <span class="badge" [class.text-bg-success]="recipient.receivesCompletionNotification" [class.text-bg-secondary]="!recipient.receivesCompletionNotification">
+              {{ (recipient.receivesCompletionNotification ? 'Administration::Transcription:DistributionEnabledLabel' : 'Administration::Transcription:DistributionDisabledLabel') | abpLocalization }}
+            </span>
+          </td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-success me-2" (click)="openEditModal(recipient)"><i class="fa fa-pencil me-1"></i>{{ 'Administration::Transcription:EditLabel' | abpLocalization }}</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="deleteRecipient(recipient)"><i class="fa fa-trash me-1"></i>{{ 'Administration::Transcription:DeleteLabel' | abpLocalization }}</button>
+          </td>
+        </tr>
+        <tr *ngIf="recipients.length === 0"><td colspan="5" class="text-center text-muted py-4">{{ 'Administration::Transcription:DistributionEmptyLabel' | abpLocalization }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<ng-template #distributionModal let-modal>
+  <div class="modal-header border-0 pb-2">
+    <h4 class="modal-title fw-bold mb-0">
+      {{ (editingId ? 'Administration::Transcription:DistributionEditRecipientLabel' : 'Administration::Transcription:DistributionListAddRecipientLabel') | abpLocalization }}
+    </h4>
+    <button type="button" class="btn-close" [attr.aria-label]="'Administration::Transcription:CloseLabel' | abpLocalization" (click)="modal.dismiss()"></button>
+  </div>
+  <form [formGroup]="distributionForm" (ngSubmit)="save(modal)" novalidate>
+    <div class="modal-body">
+      <div *ngIf="!editingId" class="mb-4">
+        <label class="form-label fw-semibold">{{ 'Administration::Transcription:DistributionSelectTenantLabel' | abpLocalization }}</label>
+        <div class="tenant-search position-relative">
+          <input class="form-control" [(ngModel)]="search" [ngModelOptions]="{standalone:true}"
+            [placeholder]="'Administration::Transcription:DistributionTenantSearchPlaceholder' | abpLocalization"
+            autocomplete="off"
+            (input)="onTenantSearchChange($any($event.target).value)"
+            (keydown.escape)="tenantPopupOpen = false" />
+          <div *ngIf="tenantPopupOpen" class="tenant-user-popup border border-success rounded bg-white shadow-sm">
+            <div *ngIf="tenantSearchLoading" class="text-muted p-3">{{ 'Administration::Transcription:DistributionTenantSearchingLabel' | abpLocalization }}</div>
+            <button type="button" class="tenant-user-item" *ngFor="let user of tenantUsers" (click)="selectTenantUser(user)">
+              <span class="fw-semibold">{{ user.name }} {{ user.surname }}</span>
+              <span class="text-muted d-block small">{{ user.email }}</span>
+            </button>
+            <div *ngIf="!tenantSearchLoading && tenantUsers.length === 0" class="text-muted p-3">
+              {{ 'Administration::Transcription:DistributionNoTenantMatchesLabel' | abpLocalization }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">{{ 'Administration::Transcription:DistributionEmailLabel' | abpLocalization }} *</label>
+          <input type="email" class="form-control" formControlName="email" [placeholder]="'Administration::Transcription:DistributionEmailPlaceholder' | abpLocalization" />
+          <div class="text-danger small mt-1" *ngIf="distributionForm.get('email')?.touched && distributionForm.get('email')?.invalid">
+            {{ 'Administration::Transcription:DistributionInvalidEmailLabel' | abpLocalization }}
+          </div>
+        </div>
+        <div class="col-md-6"><label class="form-label">{{ 'Administration::Transcription:DistributionFirstNameLabel' | abpLocalization }}</label><input class="form-control" formControlName="firstName" /></div>
+        <div class="col-md-6"><label class="form-label">{{ 'Administration::Transcription:DistributionSurnameLabel' | abpLocalization }}</label><input class="form-control" formControlName="surname" /></div>
+        <div class="col-12"><label class="form-label">{{ 'Administration::Transcription:DistributionPhoneLabel' | abpLocalization }}</label><input class="form-control" formControlName="phoneNumber" /></div>
+      </div>
+    </div>
+    <div class="modal-footer border-0">
+      <button type="button" class="btn btn-outline-success" (click)="modal.dismiss()">{{ 'Administration::Transcription:DeleteConfirmationCancelLabel' | abpLocalization }}</button>
+      <button type="submit" class="btn btn-success" [disabled]="saving || distributionForm.invalid">
+        {{ (saving ? 'Administration::Transcription:DistributionSavingLabel' : 'Administration::Transcription:DistributionSaveRecipientLabel') | abpLocalization }}
+      </button>
+    </div>
+  </form>
+</ng-template>

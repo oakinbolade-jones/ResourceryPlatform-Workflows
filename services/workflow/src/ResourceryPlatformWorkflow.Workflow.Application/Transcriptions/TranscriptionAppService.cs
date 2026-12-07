@@ -14,11 +14,15 @@ namespace ResourceryPlatformWorkflow.Workflow.Transcriptions;
 //[Authorize(WorkflowPermissions.Transcriptions.Default)]
 public class TranscriptionAppService(
     IRepository<Transcription, Guid> transcriptionRepository,
-    TranscriptionManager transcriptionManager
+    TranscriptionManager transcriptionManager,
+    IRepository<TranscriptionDistribution, Guid> distributionRepository,
+    ITranscriptionMailService transcriptionMailService
 ) : WorkflowAppService, ITranscriptionAppService
 {
     private readonly IRepository<Transcription, Guid> _transcriptionRepository = transcriptionRepository;
     private readonly TranscriptionManager _transcriptionManager = transcriptionManager;
+    private readonly IRepository<TranscriptionDistribution, Guid> _distributionRepository = distributionRepository;
+    private readonly ITranscriptionMailService _transcriptionMailService = transcriptionMailService;
 
     [AllowAnonymous]
     //[Authorize(WorkflowPermissions.Transcriptions.View)]
@@ -103,6 +107,7 @@ public class TranscriptionAppService(
         transcription.SetDocumentExtension(input.DocumentExtension);
 
         transcription = await _transcriptionRepository.UpdateAsync(transcription, autoSave: true);
+
         return Map(transcription);
     }
 
@@ -218,7 +223,27 @@ public class TranscriptionAppService(
 
         transcription.SetTranscript(transcript);
         transcription = await _transcriptionRepository.UpdateAsync(transcription, autoSave: true);
+
+        if (IsCompletedStatus(transcription.Status))
+        {
+            var query = await _distributionRepository.GetQueryableAsync();
+            var recipients = await AsyncExecuter.ToListAsync(
+                query.Where(x => x.ReceivesCompletionNotification)
+            );
+
+            if (recipients.Count > 0)
+            {
+                await _transcriptionMailService.ShareAsync(transcription, recipients);
+            }
+        }
+
         return Map(transcription);
+    }
+
+    private static bool IsCompletedStatus(string status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return false;
+        return status.Trim().ToLowerInvariant() is "finished" or "done" or "completed" or "success" or "successful" or "succeeded";
     }
 
     private static TranscriptionDto Map(Transcription transcription)
