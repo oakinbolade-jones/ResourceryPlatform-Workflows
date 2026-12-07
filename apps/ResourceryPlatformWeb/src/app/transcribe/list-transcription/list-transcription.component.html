@@ -138,10 +138,10 @@
                   <i class="fa fa-trash me-3" aria-hidden="true"></i>
                   {{ deletingId === item.id ? ('Administration::Transcription:DeleteConfirmationDeletingLabel' | abpLocalization) : ('Administration::Transcription:DeleteLabel' | abpLocalization) }}
                 </button>
-                <button ngbDropdownItem type="button" class="d-flex align-items-center py-2" (click)="openShareModal(item)">
+                <!-- <button ngbDropdownItem type="button" class="d-flex align-items-center py-2" (click)="openShareModal(item)">
                   <i class="fa fa-share-alt me-3" aria-hidden="true"></i>
                   Share
-                </button>
+                </button> -->
                 <button
                   *ngIf="!canViewTranscription(item) && !canEditTranscription(item) && !canDeleteTranscription(item)"
                   ngbDropdownItem
