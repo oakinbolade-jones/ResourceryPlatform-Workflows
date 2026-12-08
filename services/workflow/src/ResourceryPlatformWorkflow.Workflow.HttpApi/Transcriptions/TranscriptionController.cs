@@ -85,9 +85,10 @@ public class TranscriptionController(
     [HttpGet("{id}")]
     [AllowAnonymous]
     //[Authorize(WorkflowPermissions.Transcriptions.View)]
-    public Task<TranscriptionDto> GetAsync(Guid id)
+    public async Task<TranscriptionDto> GetAsync(Guid id)
     {
-        return _transcriptionAppService.GetAsync(id);
+        var transcription = await _transcriptionAppService.GetAsync(id);
+        return await ReconcileExistingTranscriptionFromPendingAsync(transcription);
     }
 
     [HttpGet]
@@ -117,9 +118,16 @@ public class TranscriptionController(
     }
 
     [HttpGet("by-source-reference")]
-    public Task<TranscriptionDto> GetBySourceReferenceIdAsync([FromQuery] string sourceReferenceId)
+    public async Task<TranscriptionDto> GetBySourceReferenceIdAsync([FromQuery] string sourceReferenceId)
     {
-        return _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
+        var transcription = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
+        if (transcription == null && !string.IsNullOrWhiteSpace(sourceReferenceId))
+        {
+            var staged = await GetPendingTranscriptionAsync(sourceReferenceId.Trim());
+            transcription = await PromoteCompletedPendingTranscriptionAsync(sourceReferenceId.Trim(), staged);
+        }
+
+        return await ReconcileExistingTranscriptionFromPendingAsync(transcription);
     }
 
     [HttpPost("save-transcript")]
@@ -185,6 +193,11 @@ public class TranscriptionController(
     Task<TranscriptionDto> ITranscriptionAppService.SaveTranscriptAsync(string sourceReferenceId, string transcript)
     {
         return _transcriptionAppService.SaveTranscriptAsync(sourceReferenceId, transcript);
+    }
+
+    Task<TranscriptionDto> ITranscriptionAppService.UpdateSystemAsync(Guid id, UpdateTranscriptionDto input)
+    {
+        return _transcriptionAppService.UpdateSystemAsync(id, input);
     }
 
     [HttpPost("save-recording")]
@@ -457,13 +470,36 @@ public class TranscriptionController(
         var staged = await GetPendingTranscriptionAsync(sourceReferenceId);
         var transcription = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
 
+        if (transcription == null)
+        {
+            transcription = await PromoteCompletedPendingTranscriptionAsync(sourceReferenceId, staged);
+            if (transcription != null)
+            {
+                staged = await GetPendingTranscriptionAsync(sourceReferenceId);
+            }
+        }
+
+        if (transcription != null)
+        {
+            transcription = await ReconcileExistingTranscriptionFromPendingAsync(transcription, staged);
+            staged ??= await GetPendingTranscriptionAsync(sourceReferenceId);
+        }
+
         if (staged == null && transcription == null)
         {
             return NotFound(new { message = "No transcription job was found.", sourceReferenceId });
         }
 
-        var status = staged?.Status ?? transcription?.Status ?? "Unknown";
+        var status = !string.IsNullOrWhiteSpace(staged?.Status)
+            ? staged.Status
+            : transcription?.Status ?? "Unknown";
         var language = staged?.Language ?? transcription?.Language ?? "en";
+        var resolvedLinkJson = ResolveStagedOrPersistedValue(staged?.LinkJson, transcription?.LinkJson);
+        var resolvedLinkSrt = ResolveStagedOrPersistedValue(staged?.LinkSrt, transcription?.LinkSrt);
+        var resolvedLinkHtml = ResolveStagedOrPersistedValue(staged?.LinkHtml, transcription?.LinkHtml);
+        var resolvedLinkTxt = ResolveStagedOrPersistedValue(staged?.LinkTxt, transcription?.LinkTxt);
+        var resolvedLinkDocx = ResolveStagedOrPersistedValue(staged?.LinkDocx, transcription?.LinkDocx);
+        var resolvedLinkVerbatimDocx = ResolveStagedOrPersistedValue(staged?.LinkVerbatimDocx, transcription?.LinkVerbatimDocx);
 
         if (!IsTerminalTranscriptionStatus(status))
         {
@@ -476,15 +512,203 @@ public class TranscriptionController(
             transcriptionId = staged?.TranscriptionId ?? transcription?.Id,
             status,
             language,
-            linkJson = staged?.LinkJson ?? transcription?.LinkJson,
-            linkSrt = staged?.LinkSrt ?? transcription?.LinkSrt,
-            linkHtml = staged?.LinkHtml ?? transcription?.LinkHtml,
-            linkTxt = staged?.LinkTxt ?? transcription?.LinkTxt,
-            linkDocx = staged?.LinkDocx ?? transcription?.LinkDocx,
-            linkVerbatimDocx = staged?.LinkVerbatimDocx ?? transcription?.LinkVerbatimDocx,
+            linkJson = resolvedLinkJson,
+            linkSrt = resolvedLinkSrt,
+            linkHtml = resolvedLinkHtml,
+            linkTxt = resolvedLinkTxt,
+            linkDocx = resolvedLinkDocx,
+            linkVerbatimDocx = resolvedLinkVerbatimDocx,
             lastUpdatedUtc = staged?.LastUpdatedUtc,
             transcriptAvailable = !string.IsNullOrWhiteSpace(transcription?.Transcript)
         });
+    }
+
+    private async Task<TranscriptionDto> ReconcileExistingTranscriptionFromPendingAsync(
+        TranscriptionDto transcription,
+        PendingTranscriptionCacheItem staged = null)
+    {
+        if (transcription == null || string.IsNullOrWhiteSpace(transcription.SourceReferenceId))
+        {
+            return transcription;
+        }
+
+        staged ??= await GetPendingTranscriptionAsync(transcription.SourceReferenceId);
+        if (staged == null)
+        {
+            return transcription;
+        }
+
+        var resolvedStatus = string.IsNullOrWhiteSpace(staged.Status) ? transcription.Status : staged.Status;
+        var resolvedDocumentExtension = string.IsNullOrWhiteSpace(staged.DocumentExtension)
+            ? transcription.DocumentExtension
+            : staged.DocumentExtension;
+        var resolvedLinkJson = string.IsNullOrWhiteSpace(staged.LinkJson) ? transcription.LinkJson : staged.LinkJson;
+        var resolvedLinkSrt = string.IsNullOrWhiteSpace(staged.LinkSrt) ? transcription.LinkSrt : staged.LinkSrt;
+        var resolvedLinkHtml = string.IsNullOrWhiteSpace(staged.LinkHtml) ? transcription.LinkHtml : staged.LinkHtml;
+        var resolvedLinkTxt = string.IsNullOrWhiteSpace(staged.LinkTxt) ? transcription.LinkTxt : staged.LinkTxt;
+        var resolvedLinkDocx = string.IsNullOrWhiteSpace(staged.LinkDocx) ? transcription.LinkDocx : staged.LinkDocx;
+        var resolvedLinkVerbatimDocx = string.IsNullOrWhiteSpace(staged.LinkVerbatimDocx)
+            ? transcription.LinkVerbatimDocx
+            : staged.LinkVerbatimDocx;
+        var resolvedLinkToVideo = DeriveLinkToVideo(transcription.LinkToVideo, resolvedLinkJson, resolvedLinkHtml);
+        var resolvedTranscript = string.IsNullOrWhiteSpace(staged.Transcript) ? transcription.Transcript : staged.Transcript;
+
+        var hasChanges =
+            !string.Equals(transcription.Status ?? string.Empty, resolvedStatus ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.DocumentExtension ?? string.Empty, resolvedDocumentExtension ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkJson ?? string.Empty, resolvedLinkJson ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkSrt ?? string.Empty, resolvedLinkSrt ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkHtml ?? string.Empty, resolvedLinkHtml ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkToVideo ?? string.Empty, resolvedLinkToVideo ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkTxt ?? string.Empty, resolvedLinkTxt ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkDocx ?? string.Empty, resolvedLinkDocx ?? string.Empty, StringComparison.Ordinal) ||
+            !string.Equals(transcription.LinkVerbatimDocx ?? string.Empty, resolvedLinkVerbatimDocx ?? string.Empty, StringComparison.Ordinal);
+
+        var shouldPersistTranscript =
+            !string.IsNullOrWhiteSpace(resolvedTranscript) &&
+            !string.Equals(transcription.Transcript ?? string.Empty, resolvedTranscript, StringComparison.Ordinal);
+
+        if (!hasChanges && !shouldPersistTranscript)
+        {
+            if (IsTerminalTranscriptionStatus(resolvedStatus))
+            {
+                await RemovePendingTranscriptionAsync(transcription.SourceReferenceId);
+            }
+
+            return transcription;
+        }
+
+        var update = new UpdateTranscriptionDto
+        {
+            Title = transcription.Title,
+            Description = transcription.Description,
+            IsPublic = transcription.IsPublic,
+            PublishedToWebCast = transcription.PublishedToWebCast,
+            DateOfTranscription = transcription.DateOfTranscription,
+            EventDate = transcription.EventDate,
+            MediaFile = transcription.MediaFile,
+            Language = transcription.Language,
+            InputeFormat = transcription.InputeFormat,
+            Status = resolvedStatus,
+            InputSource = transcription.InputSource,
+            SourceReferenceId = transcription.SourceReferenceId,
+            DocumentExtension = !string.IsNullOrWhiteSpace(staged?.DocumentExtension)
+                ? staged.DocumentExtension
+                : transcription.DocumentExtension,
+            LinkJson = resolvedLinkJson,
+            LinkSrt = resolvedLinkSrt,
+            LinkHtml = resolvedLinkHtml,
+            LinkToVideo = DeriveLinkToVideo(transcription.LinkToVideo, resolvedLinkJson, resolvedLinkHtml),
+            LinkTxt = resolvedLinkTxt,
+            LinkDocx = resolvedLinkDocx,
+            LinkVerbatimDocx = resolvedLinkVerbatimDocx
+        };
+
+        await _transcriptionAppService.UpdateSystemAsync(transcription.Id, update);
+
+        if (!string.IsNullOrWhiteSpace(resolvedTranscript) &&
+            !string.Equals(transcription.Transcript ?? string.Empty, resolvedTranscript, StringComparison.Ordinal))
+        {
+            await _transcriptionAppService.SaveTranscriptAsync(transcription.SourceReferenceId, resolvedTranscript);
+        }
+
+        await RemovePendingTranscriptionAsync(transcription.SourceReferenceId);
+        return await _transcriptionAppService.GetAsync(transcription.Id);
+    }
+
+    private static string ResolveStagedOrPersistedValue(string stagedValue, string persistedValue)
+    {
+        return !string.IsNullOrWhiteSpace(stagedValue)
+            ? stagedValue
+            : persistedValue;
+    }
+
+    private static string ResolveEmptyPersistedValue(string persistedValue, string reconciledValue)
+    {
+        return string.IsNullOrWhiteSpace(persistedValue)
+            ? reconciledValue
+            : persistedValue;
+    }
+
+    private async Task<TranscriptionDto> PromoteCompletedPendingTranscriptionAsync(
+        string sourceReferenceId,
+        PendingTranscriptionCacheItem staged)
+    {
+        if (string.IsNullOrWhiteSpace(sourceReferenceId) || staged == null)
+        {
+            return null;
+        }
+
+        if (!IsTerminalTranscriptionStatus(staged.Status))
+        {
+            return null;
+        }
+
+        try
+        {
+            var current = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
+            if (current != null)
+            {
+                var updateDto = new UpdateTranscriptionDto
+                {
+                    Title = string.IsNullOrWhiteSpace(staged.Title) ? current.Title : staged.Title,
+                    Description = string.IsNullOrWhiteSpace(staged.Description) ? current.Description : staged.Description,
+                    IsPublic = staged.IsPublic,
+                    PublishedToWebCast = staged.PublishedToWebCast,
+                    DateOfTranscription = staged.DateOfTranscription ?? current.DateOfTranscription,
+                    EventDate = staged.EventDate ?? current.EventDate,
+                    MediaFile = string.IsNullOrWhiteSpace(staged.MediaFile) ? current.MediaFile : staged.MediaFile,
+                    Language = string.IsNullOrWhiteSpace(staged.Language) ? current.Language : staged.Language,
+                    InputeFormat = string.IsNullOrWhiteSpace(staged.InputFormat) ? current.InputeFormat : staged.InputFormat,
+                    Status = string.IsNullOrWhiteSpace(staged.Status) ? current.Status : staged.Status,
+                    InputSource = staged.InputSource == default ? current.InputSource : staged.InputSource,
+                    SourceReferenceId = current.SourceReferenceId,
+                    DocumentExtension = string.IsNullOrWhiteSpace(staged.DocumentExtension) ? current.DocumentExtension : staged.DocumentExtension,
+                    LinkJson = string.IsNullOrWhiteSpace(staged.LinkJson) ? current.LinkJson : staged.LinkJson,
+                    LinkSrt = string.IsNullOrWhiteSpace(staged.LinkSrt) ? current.LinkSrt : staged.LinkSrt,
+                    LinkHtml = string.IsNullOrWhiteSpace(staged.LinkHtml) ? current.LinkHtml : staged.LinkHtml,
+                    LinkToVideo = DeriveLinkToVideo(current.LinkToVideo, staged.LinkJson, staged.LinkHtml),
+                    LinkTxt = string.IsNullOrWhiteSpace(staged.LinkTxt) ? current.LinkTxt : staged.LinkTxt,
+                    LinkDocx = string.IsNullOrWhiteSpace(staged.LinkDocx) ? current.LinkDocx : staged.LinkDocx,
+                    LinkVerbatimDocx = string.IsNullOrWhiteSpace(staged.LinkVerbatimDocx) ? current.LinkVerbatimDocx : staged.LinkVerbatimDocx
+                };
+
+                await _transcriptionAppService.UpdateSystemAsync(current.Id, updateDto);
+
+                if (!string.IsNullOrWhiteSpace(staged.Transcript))
+                {
+                    await _transcriptionAppService.SaveTranscriptAsync(sourceReferenceId, staged.Transcript);
+                }
+
+                if (IsTerminalTranscriptionStatus(updateDto.Status))
+                {
+                    await RemovePendingTranscriptionAsync(sourceReferenceId);
+                }
+
+                return await _transcriptionAppService.GetAsync(current.Id);
+            }
+
+            // Explicitly avoid creating new rows from status-check reconciliation.
+            _logger.LogWarning(
+                "Completed staged transcription found without matching DB record. Update-only reconciliation skipped. SourceReferenceId={SourceReferenceId}, StagedStatus={StagedStatus}, HasLinkJson={HasLinkJson}, HasTranscript={HasTranscript}",
+                sourceReferenceId,
+                staged.Status,
+                !string.IsNullOrWhiteSpace(staged.LinkJson),
+                !string.IsNullOrWhiteSpace(staged.Transcript)
+            );
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to promote completed pending transcription to DB. SourceReferenceId={SourceReferenceId}",
+                sourceReferenceId
+            );
+
+            return null;
+        }
     }
 
     [HttpGet("transcription-status")]
@@ -672,48 +896,26 @@ public class TranscriptionController(
 
         using (var json = JsonDocument.Parse(payload))
         {
-            if (json.RootElement.ValueKind == JsonValueKind.Array)
+            if (!TryGetFirstWipoStatusRecord(json.RootElement, out var first))
             {
-                using var enumerator = json.RootElement.EnumerateArray();
-                if (!enumerator.MoveNext())
-                {
-                    _logger.LogInformation(
-                        "WIPO returned no status record for source reference. SourceReferenceId={SourceReferenceId}",
-                        sourceReferenceId
-                    );
-                    return;
-                }
-
-                var first = enumerator.Current;
-
-                parsedStatus = GetJsonStringProperty(first, "status");
-                parsedPercent = GetJsonNumberProperty(first, "percent")
-                    ?? GetJsonNumberProperty(first, "percentage")
-                    ?? GetJsonNumberProperty(first, "progress")
-                    ?? GetJsonNumberProperty(first, "completion");
-                linkJson = GetTranscriptResultLink(first, "link_json");
-                linkSrt = GetTranscriptResultLink(first, "link_srt");
-                linkHtml = GetTranscriptResultLink(first, "link_html");
-                linkTxt = GetTranscriptResultLink(first, "link_txt");
-                linkDocx = GetTranscriptResultLink(first, "link_docx");
-                linkVerbatimDocx = GetTranscriptResultLink(first, "link_verbatimdocx");
+                _logger.LogInformation(
+                    "WIPO returned no status record for source reference. SourceReferenceId={SourceReferenceId}",
+                    sourceReferenceId
+                );
+                return;
             }
-            else
-            {
-                var first = json.RootElement;
 
-                parsedStatus = GetJsonStringProperty(first, "status");
-                parsedPercent = GetJsonNumberProperty(first, "percent")
-                    ?? GetJsonNumberProperty(first, "percentage")
-                    ?? GetJsonNumberProperty(first, "progress")
-                    ?? GetJsonNumberProperty(first, "completion");
-                linkJson = GetTranscriptResultLink(first, "link_json");
-                linkSrt = GetTranscriptResultLink(first, "link_srt");
-                linkHtml = GetTranscriptResultLink(first, "link_html");
-                linkTxt = GetTranscriptResultLink(first, "link_txt");
-                linkDocx = GetTranscriptResultLink(first, "link_docx");
-                linkVerbatimDocx = GetTranscriptResultLink(first, "link_verbatimdocx");
-            }
+            parsedStatus = GetJsonStringProperty(first, "status");
+            parsedPercent = GetJsonNumberProperty(first, "percent")
+                ?? GetJsonNumberProperty(first, "percentage")
+                ?? GetJsonNumberProperty(first, "progress")
+                ?? GetJsonNumberProperty(first, "completion");
+            linkJson = GetTranscriptResultLink(first, "link_json");
+            linkSrt = GetTranscriptResultLink(first, "link_srt");
+            linkHtml = GetTranscriptResultLink(first, "link_html");
+            linkTxt = GetTranscriptResultLink(first, "link_txt");
+            linkDocx = GetTranscriptResultLink(first, "link_docx");
+            linkVerbatimDocx = GetTranscriptResultLink(first, "link_verbatimdocx");
         }
 
         var transcription = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
@@ -745,10 +947,36 @@ public class TranscriptionController(
                 : transcription.Status;
             var isResolvedCompleted = IsCompletedStatus(resolvedStatus, parsedPercent);
 
+            var resolvedLinkJson = !string.IsNullOrWhiteSpace(linkJson)
+                ? linkJson
+                : staged?.LinkJson ?? transcription.LinkJson;
+            var resolvedLinkSrt = !string.IsNullOrWhiteSpace(linkSrt)
+                ? linkSrt
+                : staged?.LinkSrt ?? transcription.LinkSrt;
+            var resolvedLinkHtml = !string.IsNullOrWhiteSpace(linkHtml)
+                ? linkHtml
+                : staged?.LinkHtml ?? transcription.LinkHtml;
+            var resolvedLinkTxt = !string.IsNullOrWhiteSpace(linkTxt)
+                ? linkTxt
+                : staged?.LinkTxt ?? transcription.LinkTxt;
+            var resolvedLinkDocx = !string.IsNullOrWhiteSpace(linkDocx)
+                ? linkDocx
+                : staged?.LinkDocx ?? transcription.LinkDocx;
+            var resolvedLinkVerbatimDocx = !string.IsNullOrWhiteSpace(linkVerbatimDocx)
+                ? linkVerbatimDocx
+                : staged?.LinkVerbatimDocx ?? transcription.LinkVerbatimDocx;
+
+            resolvedLinkJson = ResolveEmptyPersistedValue(transcription.LinkJson, resolvedLinkJson);
+            resolvedLinkSrt = ResolveEmptyPersistedValue(transcription.LinkSrt, resolvedLinkSrt);
+            resolvedLinkHtml = ResolveEmptyPersistedValue(transcription.LinkHtml, resolvedLinkHtml);
+            resolvedLinkTxt = ResolveEmptyPersistedValue(transcription.LinkTxt, resolvedLinkTxt);
+            resolvedLinkDocx = ResolveEmptyPersistedValue(transcription.LinkDocx, resolvedLinkDocx);
+            resolvedLinkVerbatimDocx = ResolveEmptyPersistedValue(transcription.LinkVerbatimDocx, resolvedLinkVerbatimDocx);
+
             if (!isResolvedCompleted)
             {
-                // Strict mode: do not persist in-progress/failed statuses to DB.
-                // Keep staged cache (if any) updated for later completion write-through.
+                // Strict mode: do not persist in-progress/failed statuses or result fields to DB.
+                // Keep staged cache updated for a later finished write-through.
                 if (staged != null)
                 {
                     staged.Status = string.IsNullOrWhiteSpace(parsedStatus) ? staged.Status : parsedStatus;
@@ -776,7 +1004,8 @@ public class TranscriptionController(
             );
 
             // Use fetched JSON transcript if available; otherwise keep existing value.
-            var resolvedTranscript = !string.IsNullOrWhiteSpace(fetchedTranscriptJson)
+            // Persist WIPO status/result fields without replacing non-empty database values.
+            var resolvedTranscript = string.IsNullOrWhiteSpace(transcription.Transcript)
                 ? fetchedTranscriptJson
                 : transcription.Transcript;
 
@@ -797,20 +1026,23 @@ public class TranscriptionController(
                 DocumentExtension = !string.IsNullOrWhiteSpace(staged?.DocumentExtension)
                     ? staged.DocumentExtension
                     : transcription.DocumentExtension,
-                LinkJson = linkJson,
-                LinkSrt = linkSrt,
-                LinkHtml = linkHtml,
-                LinkToVideo = DeriveLinkToVideo(transcription.LinkToVideo, linkJson, linkHtml),
-                LinkTxt = linkTxt,
-                LinkDocx = linkDocx,
-                LinkVerbatimDocx = linkVerbatimDocx
+                LinkJson = resolvedLinkJson,
+                LinkSrt = resolvedLinkSrt,
+                LinkHtml = resolvedLinkHtml,
+                LinkToVideo = DeriveLinkToVideo(transcription.LinkToVideo, resolvedLinkJson, resolvedLinkHtml),
+                LinkTxt = resolvedLinkTxt,
+                LinkDocx = resolvedLinkDocx,
+                LinkVerbatimDocx = resolvedLinkVerbatimDocx
             };
 
-            await _transcriptionAppService.UpdateAsync(transcription.Id, update);
-            if (!string.IsNullOrWhiteSpace(fetchedTranscriptJson))
+            await _transcriptionAppService.UpdateSystemAsync(transcription.Id, update);
+
+            if (!string.IsNullOrWhiteSpace(resolvedTranscript) &&
+                !string.Equals(transcription.Transcript ?? string.Empty, resolvedTranscript, StringComparison.Ordinal))
             {
-                await _transcriptionAppService.SaveTranscriptAsync(transcription.SourceReferenceId, fetchedTranscriptJson);
+                await _transcriptionAppService.SaveTranscriptAsync(transcription.SourceReferenceId, resolvedTranscript);
             }
+
             await RemovePendingTranscriptionAsync(sourceReferenceId);
         }
         else
@@ -915,7 +1147,7 @@ public class TranscriptionController(
                             LinkVerbatimDocx = createOrUpdateDto.LinkVerbatimDocx
                         };
 
-                        await _transcriptionAppService.UpdateAsync(staged.TranscriptionId.Value, updateDto);
+                        await _transcriptionAppService.UpdateSystemAsync(staged.TranscriptionId.Value, updateDto);
 
                         if (!string.IsNullOrWhiteSpace(staged.Transcript))
                         {
@@ -1295,6 +1527,43 @@ public class TranscriptionController(
         return propertyValue.ValueKind == JsonValueKind.String
             ? propertyValue.GetString() ?? string.Empty
             : string.Empty;
+    }
+
+    private static bool TryGetFirstWipoStatusRecord(JsonElement root, out JsonElement first)
+    {
+        first = default;
+
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            using var enumerator = root.EnumerateArray();
+            if (!enumerator.MoveNext())
+            {
+                return false;
+            }
+
+            first = enumerator.Current;
+            return first.ValueKind == JsonValueKind.Object;
+        }
+
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            if (root.TryGetProperty("value", out var valueArray) && valueArray.ValueKind == JsonValueKind.Array)
+            {
+                using var wrappedEnumerator = valueArray.EnumerateArray();
+                if (!wrappedEnumerator.MoveNext())
+                {
+                    return false;
+                }
+
+                first = wrappedEnumerator.Current;
+                return first.ValueKind == JsonValueKind.Object;
+            }
+
+            first = root;
+            return true;
+        }
+
+        return false;
     }
 
     private static string GetTranscriptResultLink(JsonElement element, string propertyName)
@@ -1743,6 +2012,7 @@ public class TranscriptionController(
         }
 
         if (string.IsNullOrWhiteSpace(status))
+       
         {
             return false;
         }
@@ -1760,7 +2030,7 @@ public class TranscriptionController(
 
         if (!element.TryGetProperty(propertyName, out var value))
         {
-            return null;
+                       return null;
         }
 
         if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var numberValue))
@@ -1770,7 +2040,7 @@ public class TranscriptionController(
 
         if (value.ValueKind == JsonValueKind.String &&
             double.TryParse(value.GetString(), out var stringValue))
-        {
+               {
             return stringValue;
         }
 
@@ -1804,6 +2074,7 @@ public class TranscriptionController(
     private async Task SetPendingTranscriptionAsync(PendingTranscriptionCacheItem item)
     {
         if (item == null || string.IsNullOrWhiteSpace(item.SourceReferenceId))
+       
         {
             return;
         }
@@ -1837,7 +2108,9 @@ public class TranscriptionController(
         }
 
         var normalized = sourceReferenceId.Trim();
-        return UuidPattern.IsMatch(normalized) ? normalized : null;
+        return Guid.TryParse(normalized, out var guid)
+            ? guid.ToString("D")
+            : null;
     }
 
     public class SaveRecordingInput

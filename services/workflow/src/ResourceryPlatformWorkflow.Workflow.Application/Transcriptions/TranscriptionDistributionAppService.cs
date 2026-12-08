@@ -8,13 +8,13 @@ using Volo.Abp.Domain.Repositories;
 
 namespace ResourceryPlatformWorkflow.Workflow.Transcriptions;
 
-[Authorize]
 public class TranscriptionDistributionAppService(
     IRepository<TranscriptionDistribution, Guid> repository,
     IRepository<Transcription, Guid> transcriptionRepository,
     ITranscriptionMailService transcriptionMailService
 ) : WorkflowAppService, ITranscriptionDistributionAppService
 {
+    [Authorize]
     public async Task<TranscriptionDistributionDto> GetAsync(Guid id)
     {
         var entity = await repository.GetAsync(id);
@@ -29,6 +29,7 @@ public class TranscriptionDistributionAppService(
         return items.Select(Map).ToList();
     }
 
+    [Authorize]
     public async Task<TranscriptionDistributionDto> CreateAsync(CreateUpdateTranscriptionDistributionDto input)
     {
         Check.NotNull(input, nameof(input));
@@ -37,6 +38,7 @@ public class TranscriptionDistributionAppService(
         return Map(entity);
     }
 
+    [Authorize]
     public async Task<TranscriptionDistributionDto> UpdateAsync(Guid id, CreateUpdateTranscriptionDistributionDto input)
     {
         Check.NotNull(input, nameof(input));
@@ -50,6 +52,7 @@ public class TranscriptionDistributionAppService(
         return Map(entity);
     }
 
+    [Authorize]
     public Task DeleteAsync(Guid id) => repository.DeleteAsync(id);
 
     [AllowAnonymous]

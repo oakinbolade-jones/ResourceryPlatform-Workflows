@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Graph;
 using Microsoft.Graph.Models;
+using Volo.Abp;
 
 namespace ResourceryPlatformWorkflow.Mailing;
 
@@ -39,8 +40,18 @@ public class MicrosoftGraphMailDeliveryService
 
         var graphClient = new GraphServiceClient(credential, ["https://graph.microsoft.com/.default"]);
 
+        var sentCount = 0;
+        var failedRecipients = new List<string>();
+
         foreach (var recipient in recipients)
         {
+            if (!IsValidEmail(recipient))
+            {
+                failedRecipients.Add(recipient);
+                _logger.LogWarning("Skipping invalid recipient email address: {Recipient}", recipient);
+                continue;
+            }
+
             var attachments = (request.Attachments ?? Array.Empty<MailAttachmentDto>())
                 .Where(x => !string.IsNullOrWhiteSpace(x.ContentBase64))
                 .Select<MailAttachmentDto, Attachment>(x => new FileAttachment
@@ -72,17 +83,40 @@ public class MicrosoftGraphMailDeliveryService
                 Attachments = attachments
             };
 
-            await graphClient.Users[_options.SenderAddress]
-                .SendMail
-                .PostAsync(
-                    new Microsoft.Graph.Users.Item.SendMail.SendMailPostRequestBody
-                    {
-                        Message = message,
-                        SaveToSentItems = _options.SaveToSentItems
-                    },
-                    cancellationToken: cancellationToken);
+            try
+            {
+                await graphClient.Users[_options.SenderAddress]
+                    .SendMail
+                    .PostAsync(
+                        new Microsoft.Graph.Users.Item.SendMail.SendMailPostRequestBody
+                        {
+                            Message = message,
+                            SaveToSentItems = _options.SaveToSentItems
+                        },
+                        cancellationToken: cancellationToken);
 
-            _logger.LogInformation("Microsoft Graph email sent to {Recipient} using template {Template}", recipient, request.TemplateName);
+                sentCount++;
+                _logger.LogInformation("Microsoft Graph email sent to {Recipient} using template {Template}", recipient, request.TemplateName);
+            }
+            catch (Exception ex)
+            {
+                failedRecipients.Add(recipient);
+                _logger.LogError(ex, "Failed to send Microsoft Graph email to {Recipient} using template {Template}", recipient, request.TemplateName);
+            }
+        }
+
+        if (sentCount == 0)
+        {
+            throw new UserFriendlyException("Unable to send mail to recipients. Please verify recipient addresses and mail configuration.");
+        }
+
+        if (failedRecipients.Count > 0)
+        {
+            _logger.LogWarning(
+                "Mail sent to {SentCount} recipients, but failed for {FailedCount}. Failed recipients: {Recipients}",
+                sentCount,
+                failedRecipients.Count,
+                string.Join(", ", failedRecipients));
         }
     }
 
@@ -93,8 +127,8 @@ public class MicrosoftGraphMailDeliveryService
             string.IsNullOrWhiteSpace(_options.ClientSecret) ||
             string.IsNullOrWhiteSpace(_options.SenderAddress))
         {
-            throw new InvalidOperationException(
-                "Microsoft Graph mail is not configured. Set MicrosoftGraph:TenantId, MicrosoftGraph:ClientId, MicrosoftGraph:ClientSecret, and MicrosoftGraph:SenderAddress.");
+            throw new UserFriendlyException(
+                "Mail sending is not configured. Set MicrosoftGraph TenantId, ClientId, ClientSecret, and SenderAddress.");
         }
     }
 
@@ -121,5 +155,18 @@ public class MicrosoftGraphMailDeliveryService
         }
 
         return recipients;
+    }
+
+    private static bool IsValidEmail(string email)
+    {
+        try
+        {
+            _ = new System.Net.Mail.MailAddress(email);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
