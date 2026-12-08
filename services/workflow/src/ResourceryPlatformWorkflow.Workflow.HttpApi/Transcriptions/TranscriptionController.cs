@@ -20,7 +20,6 @@ using Microsoft.Extensions.Logging;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using ResourceryPlatformWorkflow.Workflow.Permissions;
 using ResourceryPlatformWorkflow.Workflow.Transcriptions;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -92,6 +91,7 @@ public class TranscriptionController(
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public Task<PagedResultDto<TranscriptionDto>> GetListAsync([FromQuery] GetTranscriptionListInput input)
     {
         return _transcriptionAppService.GetListAsync(input);
@@ -117,7 +117,9 @@ public class TranscriptionController(
         return _transcriptionAppService.DeleteAsync(id);
     }
 
+
     [HttpGet("by-source-reference")]
+    [AllowAnonymous]
     public async Task<TranscriptionDto> GetBySourceReferenceIdAsync([FromQuery] string sourceReferenceId)
     {
         var transcription = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);

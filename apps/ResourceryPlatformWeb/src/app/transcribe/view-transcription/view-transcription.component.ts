@@ -63,7 +63,6 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
   downloadError: string | null = null;
   downloadingFormat: 'docx' | 'pdf' | 'txt' |  null = null;
   hasTranscriptionCreatePermission = false;
-  hasTranscriptionViewPermission = false;
   hasTranscriptionUpdatePermission = false;
   hasTranscriptionDeletePermission = false;
   downloadMenuLanguage: string | null = null;
@@ -122,7 +121,6 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.hasTranscriptionCreatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Create');
-    this.hasTranscriptionViewPermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.View');
     this.hasTranscriptionUpdatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Update');
     this.hasTranscriptionDeletePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Delete');
     this.selectedSummaryType = this.availableSummaryTypes[0].value;

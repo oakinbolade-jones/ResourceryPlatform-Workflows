@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using ResourceryPlatformWorkflow.Workflow.Permissions;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
@@ -25,7 +24,6 @@ public class TranscriptionAppService(
     private readonly ITranscriptionMailService _transcriptionMailService = transcriptionMailService;
 
     [AllowAnonymous]
-    //[Authorize(WorkflowPermissions.Transcriptions.View)]
     public async Task<TranscriptionDto> GetAsync(Guid id)
     {
         var transcription = await _transcriptionRepository.FindAsync(id);

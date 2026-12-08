@@ -20,7 +20,6 @@ export class ListTranscriptionComponent implements OnInit {
   searchDateFrom = '';
   searchDateTo = '';
   hasTranscriptionCreatePermission = false;
-  hasTranscriptionViewPermission = false;
   hasTranscriptionUpdatePermission = false;
   hasTranscriptionDeletePermission = false;
   currentUserId: string | null = null;
@@ -57,7 +56,6 @@ export class ListTranscriptionComponent implements OnInit {
 
   ngOnInit(): void {
     this.hasTranscriptionCreatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Create');
-    this.hasTranscriptionViewPermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.View');
     this.hasTranscriptionUpdatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Update');
     this.hasTranscriptionDeletePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Delete');
     this.resolveCurrentUserContext();
