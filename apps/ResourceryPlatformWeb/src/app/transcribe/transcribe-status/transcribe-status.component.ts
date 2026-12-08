@@ -78,12 +78,9 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     this.error = null;
 
     try {
+      await this.loadUpstreamStatus();
       await this.loadSubmissionStatus();
       await this.loadRecord();
-
-      if (this.isActive) {
-        await this.loadUpstreamStatus();
-      }
     } finally {
       this.pollInFlight = false;
     }
@@ -145,15 +142,16 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     const language = this.transcription?.language || 'en';
 
     try {
-      const payload = await firstValueFrom(this.http.get<any[]>(
+      const payload = await firstValueFrom(this.http.get<any | any[]>(
         `${this.transcriptionStatusUrl}?sourceReferenceId=${encodeURIComponent(this.sourceReferenceId)}&language=${encodeURIComponent(language)}`,
-      )) as any[];
+      )) as any;
 
-      if (!Array.isArray(payload) || payload.length === 0) {
+      const records = this.normalizeUpstreamRecords(payload);
+      if (records.length === 0) {
         return;
       }
 
-      const first = payload[0];
+      const first = records[0];
       const upstreamStatus = String(first?.status || '').trim();
       if (upstreamStatus) {
         this.status = upstreamStatus;
@@ -177,6 +175,22 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     } catch {
       // Keep the submission status visible when upstream status is temporarily unavailable.
     }
+  }
+
+  private normalizeUpstreamRecords(payload: any): any[] {
+    if (Array.isArray(payload)) {
+      return payload.filter(record => record != null);
+    }
+
+    if (payload && Array.isArray(payload.value)) {
+      return payload.value.filter((record: any) => record != null);
+    }
+
+    if (payload && typeof payload === 'object') {
+      return [payload];
+    }
+
+    return [];
   }
 
   private startPolling(): void {

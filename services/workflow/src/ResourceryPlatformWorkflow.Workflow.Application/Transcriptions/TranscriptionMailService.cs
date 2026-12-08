@@ -152,28 +152,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
     {
         var baseUrl = GetMailingBaseUrl();
 
-        var footerImageUrl = _configuration["Transcription:FooterImageUrl"]?.Trim()
-            ?? "http://smartserve.ecowas.int/assets/images/logo/smartServeFooter.png";
-
-        var attachmentDtos = new List<object>();
-
-        try
-        {
-            using var imageClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            var imageBytes = await imageClient.GetByteArrayAsync(footerImageUrl);
-            attachmentDtos.Add(new
-            {
-                fileName = "smartserve-footer.png",
-                contentType = "image/png",
-                contentBase64 = Convert.ToBase64String(imageBytes),
-                contentId = "smartserve-footer",
-                isInline = true
-            });
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            _logger.LogWarning(ex, "Unable to download the Round Off footer image. Url={Url}", footerImageUrl);
-        }
+        var footerImageUrl = GetFooterImageUrl();
 
         var payload = new
         {
@@ -187,7 +166,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
                 ["transcriptionLink"] = "http://smartserve.ecowas.int/transcribe/list",
                 ["footerImageUrl"] = footerImageUrl
             },
-            attachments = attachmentDtos
+            attachments = new List<object>()
         };
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
@@ -263,8 +242,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
             throw new Volo.Abp.UserFriendlyException("No valid email address was found for the selected recipients.");
 
         var footerImageUrl = GetFooterImageUrl();
-        var attachmentDtos = await CreateFooterAttachmentAsync(footerImageUrl);
-        await SendRoundOffPayloadAsync(emails, CreateRoundOffPayload(emails, transcription, footerImageUrl, attachmentDtos));
+        await SendRoundOffPayloadAsync(emails, CreateRoundOffPayload(emails, transcription, footerImageUrl));
     }
 
     private async Task SendRoundOffPayloadAsync(string[] emails, object payload)
@@ -307,7 +285,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         _configuration["Transcription:FooterImageUrl"]?.Trim()
         ?? "http://smartserve.ecowas.int/assets/images/logo/smartServeFooter.png";
 
-    private object CreateRoundOffPayload(string[] emails, Transcription transcription, string footerImageUrl, List<object> attachments = null) => new
+    private object CreateRoundOffPayload(string[] emails, Transcription transcription, string footerImageUrl) => new
     {
         recipients = emails,
         templateName = "TranscriptionRoundOff",
@@ -319,34 +297,8 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
             ["transcriptionLink"] = $"http://smartserve.ecowas.int/transcribe/view/{transcription.Id}",
             ["footerImageUrl"] = footerImageUrl
         },
-        attachments = attachments ?? new List<object>()
+        attachments = new List<object>()
     };
-
-    private async Task<List<object>> CreateFooterAttachmentAsync(string footerImageUrl)
-    {
-        var attachments = new List<object>();
-        try
-        {
-            using var imageClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            var imageBytes = await imageClient.GetByteArrayAsync(footerImageUrl);
-            if (imageBytes.Length > 0)
-            {
-                attachments.Add(new
-                {
-                    fileName = "smartserve-footer.png",
-                    contentType = "image/png",
-                    contentBase64 = Convert.ToBase64String(imageBytes),
-                    contentId = "smartserve-footer",
-                    isInline = true
-                });
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            _logger.LogWarning(ex, "Unable to download the Round Off footer image. Url={Url}", footerImageUrl);
-        }
-        return attachments;
-    }
 
     private static Task CreateDocxAsync(string path, string text)
     {

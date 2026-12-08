@@ -130,11 +130,7 @@ public class PollWipoTranscriptionBackgroundJob(
     private async Task PersistWipoPayloadAsync(string sourceReferenceId, string payload)
     {
         using var document = JsonDocument.Parse(payload);
-        var first = document.RootElement.ValueKind == JsonValueKind.Array
-            ? document.RootElement.EnumerateArray().FirstOrDefault()
-            : document.RootElement;
-
-        if (first.ValueKind != JsonValueKind.Object)
+        if (!TryGetFirstWipoStatusRecord(document.RootElement, out var first))
         {
             return;
         }
@@ -175,20 +171,46 @@ public class PollWipoTranscriptionBackgroundJob(
 
         await SetPendingAsync(stagedItem);
 
-        if (!IsTerminalStatus(stagedItem.Status))
+        var isTerminalByStatus = IsTerminalStatus(stagedItem.Status);
+        var isCompletedByPercentOrStatus = IsCompletedStatus(stagedItem.Status, percent);
+
+        if (!isTerminalByStatus && !isCompletedByPercentOrStatus)
         {
             return;
         }
 
-        if (IsCompletedStatus(stagedItem.Status, percent))
+        var resolvedStatus = !string.IsNullOrWhiteSpace(status)
+            ? status
+            : (string.IsNullOrWhiteSpace(stagedItem.Status) ? transcription.Status : stagedItem.Status);
+
+        var resolvedLinkJson = !string.IsNullOrWhiteSpace(linkJson)
+            ? linkJson
+            : stagedItem.LinkJson ?? transcription.LinkJson;
+        var resolvedLinkSrt = !string.IsNullOrWhiteSpace(GetNestedString(first, "link_srt"))
+            ? GetNestedString(first, "link_srt")
+            : stagedItem.LinkSrt ?? transcription.LinkSrt;
+        var resolvedLinkHtml = !string.IsNullOrWhiteSpace(GetNestedString(first, "link_html"))
+            ? GetNestedString(first, "link_html")
+            : stagedItem.LinkHtml ?? transcription.LinkHtml;
+        var resolvedLinkTxt = !string.IsNullOrWhiteSpace(GetNestedString(first, "link_txt"))
+            ? GetNestedString(first, "link_txt")
+            : stagedItem.LinkTxt ?? transcription.LinkTxt;
+        var resolvedLinkDocx = !string.IsNullOrWhiteSpace(GetNestedString(first, "link_docx"))
+            ? GetNestedString(first, "link_docx")
+            : stagedItem.LinkDocx ?? transcription.LinkDocx;
+        var resolvedLinkVerbatimDocx = !string.IsNullOrWhiteSpace(GetNestedString(first, "link_verbatimdocx"))
+            ? GetNestedString(first, "link_verbatimdocx")
+            : stagedItem.LinkVerbatimDocx ?? transcription.LinkVerbatimDocx;
+
+        if (isCompletedByPercentOrStatus)
         {
             var transcript = string.Empty;
-            if (!string.IsNullOrWhiteSpace(linkJson))
+            if (!string.IsNullOrWhiteSpace(resolvedLinkJson))
             {
-                transcript = await FetchJsonTextAsync(linkJson);
+                transcript = await FetchJsonTextAsync(resolvedLinkJson);
             }
 
-            await _transcriptionAppService.UpdateAsync(transcription.Id, new UpdateTranscriptionDto
+            await _transcriptionAppService.UpdateSystemAsync(transcription.Id, new UpdateTranscriptionDto
             {
                 Title = transcription.Title,
                 Description = transcription.Description,
@@ -199,17 +221,17 @@ public class PollWipoTranscriptionBackgroundJob(
                 MediaFile = transcription.MediaFile,
                 Language = transcription.Language,
                 InputeFormat = transcription.InputeFormat,
-                Status = status,
+                Status = resolvedStatus,
                 InputSource = transcription.InputSource,
                 SourceReferenceId = sourceReferenceId,
                 DocumentExtension = transcription.DocumentExtension,
-                LinkJson = linkJson,
-                LinkSrt = GetNestedString(first, "link_srt"),
-                LinkHtml = GetNestedString(first, "link_html"),
+                LinkJson = resolvedLinkJson,
+                LinkSrt = resolvedLinkSrt,
+                LinkHtml = resolvedLinkHtml,
                 LinkToVideo = transcription.LinkToVideo,
-                LinkTxt = GetNestedString(first, "link_txt"),
-                LinkDocx = GetNestedString(first, "link_docx"),
-                LinkVerbatimDocx = GetNestedString(first, "link_verbatimdocx")
+                LinkTxt = resolvedLinkTxt,
+                LinkDocx = resolvedLinkDocx,
+                LinkVerbatimDocx = resolvedLinkVerbatimDocx
             });
 
             if (!string.IsNullOrWhiteSpace(transcript))
@@ -219,7 +241,7 @@ public class PollWipoTranscriptionBackgroundJob(
         }
         else
         {
-            await _transcriptionAppService.UpdateAsync(transcription.Id, new UpdateTranscriptionDto
+            await _transcriptionAppService.UpdateSystemAsync(transcription.Id, new UpdateTranscriptionDto
             {
                 Title = transcription.Title,
                 Description = transcription.Description,
@@ -230,15 +252,58 @@ public class PollWipoTranscriptionBackgroundJob(
                 MediaFile = transcription.MediaFile,
                 Language = transcription.Language,
                 InputeFormat = transcription.InputeFormat,
-                Status = status,
+                Status = resolvedStatus,
                 InputSource = transcription.InputSource,
                 SourceReferenceId = sourceReferenceId,
                 DocumentExtension = transcription.DocumentExtension,
-                LinkJson = transcription.LinkJson
+                LinkJson = resolvedLinkJson,
+                LinkSrt = resolvedLinkSrt,
+                LinkHtml = resolvedLinkHtml,
+                LinkToVideo = transcription.LinkToVideo,
+                LinkTxt = resolvedLinkTxt,
+                LinkDocx = resolvedLinkDocx,
+                LinkVerbatimDocx = resolvedLinkVerbatimDocx
             });
         }
 
         await _distributedCache.RemoveAsync(PendingPrefix + sourceReferenceId);
+    }
+
+    private static bool TryGetFirstWipoStatusRecord(JsonElement root, out JsonElement first)
+    {
+        first = default;
+
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            using var enumerator = root.EnumerateArray();
+            if (!enumerator.MoveNext())
+            {
+                return false;
+            }
+
+            first = enumerator.Current;
+            return first.ValueKind == JsonValueKind.Object;
+        }
+
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            if (root.TryGetProperty("value", out var valueArray) && valueArray.ValueKind == JsonValueKind.Array)
+            {
+                using var wrappedEnumerator = valueArray.EnumerateArray();
+                if (!wrappedEnumerator.MoveNext())
+                {
+                    return false;
+                }
+
+                first = wrappedEnumerator.Current;
+                return first.ValueKind == JsonValueKind.Object;
+            }
+
+            first = root;
+            return true;
+        }
+
+        return false;
     }
 
     private async Task<TranscriptionController.PendingTranscriptionCacheItem> GetPendingAsync(string sourceReferenceId)

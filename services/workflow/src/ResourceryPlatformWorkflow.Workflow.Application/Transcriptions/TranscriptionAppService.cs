@@ -113,6 +113,45 @@ public class TranscriptionAppService(
         return Map(transcription);
     }
 
+    [AllowAnonymous]
+    public async Task<TranscriptionDto> UpdateSystemAsync(Guid id, UpdateTranscriptionDto input)
+    {
+        Check.NotNull(input, nameof(input));
+
+        input.LinkToVideo = DeriveLinkToVideo(input.LinkToVideo, input.LinkJson, input.LinkHtml);
+
+        var transcription = await _transcriptionRepository.FindAsync(id);
+        if (transcription == null)
+        {
+            throw TranscriptionException.NotFound(id);
+        }
+
+        transcription.SetTitle(input.Title);
+        transcription.SetDescription(input.Description);
+        transcription.SetIsPublic(input.IsPublic);
+        transcription.SetPublishedToWebCast(input.PublishedToWebCast);
+        transcription.SetDateOfTranscription(input.DateOfTranscription);
+        transcription.SetEventDate(input.EventDate);
+        transcription.SetMediaFile(input.MediaFile);
+        transcription.SetLanguage(input.Language);
+        transcription.SetInputeFormat(input.InputeFormat);
+        transcription.SetStatus(input.Status);
+        transcription.SetInputSource(input.InputSource);
+        transcription.SetSourceReferenceId(input.SourceReferenceId);
+        transcription.SetLinkJson(input.LinkJson);
+        transcription.SetLinkSrt(input.LinkSrt);
+        transcription.SetLinkHtml(input.LinkHtml);
+        transcription.SetLinkTxt(input.LinkTxt);
+        transcription.SetLinkDocx(input.LinkDocx);
+        transcription.SetLinkVerbatimDocx(input.LinkVerbatimDocx);
+        transcription.SetDocumentData(Array.Empty<byte>());
+        transcription.SetDocumentExtension(input.DocumentExtension);
+
+        transcription = await _transcriptionRepository.UpdateAsync(transcription, autoSave: true);
+
+        return Map(transcription);
+    }
+
     [Authorize]
     //[Authorize(WorkflowPermissions.Transcriptions.Delete)]
     public async Task DeleteAsync(Guid id)
@@ -218,6 +257,7 @@ public class TranscriptionAppService(
     public async Task<TranscriptionDto> SaveTranscriptAsync(string sourceReferenceId, string transcript)
     {
         Check.NotNullOrWhiteSpace(sourceReferenceId, nameof(sourceReferenceId));
+        Check.NotNullOrWhiteSpace(transcript, nameof(transcript));
         sourceReferenceId = sourceReferenceId.Trim();
 
         var queryable = await _transcriptionRepository.GetQueryableAsync();
@@ -230,8 +270,11 @@ public class TranscriptionAppService(
             throw TranscriptionException.NotFound(Guid.Empty);
         }
 
-        transcription.SetTranscript(transcript);
-        transcription = await _transcriptionRepository.UpdateAsync(transcription, autoSave: true);
+        if (string.IsNullOrWhiteSpace(transcription.Transcript))
+        {
+            transcription.SetTranscript(transcript);
+            transcription = await _transcriptionRepository.UpdateAsync(transcription, autoSave: true);
+        }
 
         if (IsCompletedStatus(transcription.Status))
         {
