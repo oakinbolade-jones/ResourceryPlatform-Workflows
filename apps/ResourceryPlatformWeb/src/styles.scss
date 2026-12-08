@@ -250,6 +250,14 @@ abp-layout-application>div.container {
   background: #ffffff !important;
 }
 
+body.home-page #main-navbar-collapse {
+  background: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+  border-radius: 0.5rem;
+  border: 1px solid var(--ss-input-green) !important;
+      padding: 2px 8px !important;
+}
+
 body:not(.home-page) abp-layout-header,
 body:not(.home-page) .abp-header,
 body:not(.home-page) .abp-navbar,

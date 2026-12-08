@@ -83,6 +83,7 @@ public class TranscriptionController(
         _configuration["Transcription:Wipo:OrganizationCode"] ?? DefaultOrganizationCode;
 
     [HttpGet("{id}")]
+    [AllowAnonymous]
     //[Authorize(WorkflowPermissions.Transcriptions.View)]
     public Task<TranscriptionDto> GetAsync(Guid id)
     {

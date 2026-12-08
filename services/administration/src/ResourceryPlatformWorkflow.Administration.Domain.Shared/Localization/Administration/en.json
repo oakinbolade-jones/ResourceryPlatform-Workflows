@@ -1934,6 +1934,12 @@
         "Transcription:DistributionLoadError": "Unable to load the transcript distribution list.",
         "Transcription:DistributionSaveError": "Unable to save distribution recipient.",
         "Transcription:DistributionDeleteConfirm": "Remove {0} from the distribution list?",
-        "Transcription:DistributionDeleteError": "Unable to delete distribution recipient."
+        "Transcription:DistributionDeleteError": "Unable to delete distribution recipient.",
+        "Permission:Workflow:TranscriptionDistributions": "Transcription Distributions",
+        "Permission:Workflow:TranscriptionDistributions:Create": "Create Transcription Distributions",
+        "Permission:Workflow:TranscriptionDistributions:Update": "Update Transcription Distributions",
+        "Permission:Workflow:TranscriptionDistributions:Delete": "Delete Transcription Distributions",
+        "Permission:Workflow:TranscriptionDistributions:View": "View Transcription Distributions",
+        "Permission:Workflow:TranscriptionDistributions:List": "List Transcription Distributions"
     }
 }

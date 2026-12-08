@@ -1,17 +1,36 @@
-﻿using ResourceryPlatformWorkflow.Workflow.Localization;
-using Volo.Abp.Authorization.Permissions;
+﻿using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Localization;
 
 namespace ResourceryPlatformWorkflow.Workflow.Permissions;
 
 public class WorkflowPermissionDefinitionProvider : PermissionDefinitionProvider
 {
+    private const string AdministrationResourceName = "Administration";
+
     public override void Define(IPermissionDefinitionContext context)
     {
         var workflowsGroup = context.AddGroup(
             WorkflowPermissions.GroupName,
             L("Permission:Workflow")
         );
+
+        var departmentsPermissions = workflowsGroup.AddPermission(
+            WorkflowPermissions.Departments.Default,
+            L("Permission:Workflow:Departments")
+        );
+        departmentsPermissions.AddChild(
+            WorkflowPermissions.Departments.Create,
+            L("Permission:Workflow:Departments:Create")
+        );
+        departmentsPermissions.AddChild(
+            WorkflowPermissions.Departments.Update,
+            L("Permission:Workflow:Departments:Update")
+        );
+        departmentsPermissions.AddChild(
+            WorkflowPermissions.Departments.Delete,
+            L("Permission:Workflow:Departments:Delete")
+        );
+
         var serviceCentersPermissions = workflowsGroup.AddPermission(
             WorkflowPermissions.ServiceCenters.Default,
             L("Permission:Workflow:ServiceCenters")
@@ -218,6 +237,6 @@ public class WorkflowPermissionDefinitionProvider : PermissionDefinitionProvider
 
     private static LocalizableString L(string name)
     {
-        return LocalizableString.Create<WorkflowResource>(name);
+        return new LocalizableString(name, AdministrationResourceName);
     }
 }
