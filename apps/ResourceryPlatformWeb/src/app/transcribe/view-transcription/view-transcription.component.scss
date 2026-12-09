@@ -122,6 +122,85 @@
     background: #fefefe;
   }
 
+  .bottom-tabs-section {
+    .nav-pills .nav-link {
+      color: #198754;
+      border: 1px solid #198754;
+      background: #ffffff;
+      font-weight: 600;
+    }
+
+    .nav-pills .nav-link.active {
+      color: #ffffff;
+      background: #198754;
+      border-color: #198754;
+    }
+
+    .tab-content-shell {
+      background: #f7fbf8;
+    }
+
+    .tab-output-textarea {
+      min-height: 260px;
+      background: #ffffff;
+      color: #244737;
+      white-space: pre-wrap;
+    }
+
+    .report-editor {
+      min-height: 320px;
+      background: #ffffff;
+      overflow: auto;
+      line-height: 1.5;
+      color: #244737;
+    }
+
+    .report-prompt-input {
+      min-height: 96px;
+      resize: vertical;
+      background: #ffffff;
+      color: #244737;
+    }
+
+    .report-editor:focus {
+      outline: 0;
+      box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.2);
+      border-color: #198754;
+    }
+
+    .add-file-plus-badge {
+      width: 1.25rem;
+      height: 1.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: #198754;
+      color: #fff;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .report-file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 220px;
+      overflow: auto;
+    }
+
+    .report-file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #b5e0c4;
+      background: #eef9f2;
+      color: #0f5132;
+    }
+  }
+
   .transcription-video {
     width: 100%;
     max-height: 420px;

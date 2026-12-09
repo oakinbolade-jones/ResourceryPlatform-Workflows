@@ -37,144 +37,62 @@
     </div>
   </div>
 
-  <div *ngIf="error" class="state-banner state-error">
-    {{ error }}
-  </div>
+  <div *ngIf="error" class="state-banner state-error">{{ error }}</div>
 
   <div *ngIf="transcription && !loading" class="transcription-details border-none rounded-0 px-0 py-0">
-    <div class="player-transcript-layout mt-4">
-      <section class="player-panel border-none rounded-0 py-3">
+    <section class="player-transcript-layout mt-4">
+      <article class="player-panel border border-success rounded-0 p-3">
         <h4 class="fs-6 fw-bold mb-3">{{ transcription.title || 'Untitled transcription' }}</h4>
+        <video
+          #videoPlayer
+          class="transcription-video"
+          [src]="mediaUrl || null"
+          controls
+          preload="metadata"
+          (play)="onVideoPlay()"
+          (pause)="onVideoPause()"
+          (seeked)="onVideoSeeked()"
+          (error)="onVideoError()"
+          (canplay)="onVideoCanPlay()"
+        ></video>
+        <p class="fs-6 fw-semibold text-muted mt-3 mb-0">{{ transcription.dateOfTranscription | date: 'long' }}</p>
 
-        <video #videoPlayer class="transcription-video" [src]="mediaUrl || null" controls preload="metadata"
-          (play)="onVideoPlay()" (pause)="onVideoPause()" (seeked)="onVideoSeeked()" (error)="onVideoError()"
-          (canplay)="onVideoCanPlay()"></video>
-        <p class="fs-6 fw-semibold text-muted mb-3">
-          {{ transcription.dateOfTranscription | date: 'long' }}
-        </p>
-
-        <div class="d-flex flex-wrap align-items-end gap-3 mt-4 mb-4">
-          <div class="d-inline-flex flex-column align-items-start gap-2">
-            <span class="fw-bold text-muted">
-              {{ 'Administration::Transcription:DownloadTranslationLabel' | abpLocalization }}
-            </span>
-            <div class="input-group" style="max-width: 340px">
-              <span class="input-group-text bg-white border border-success text-success">
-                <i class="fa fa-language" aria-hidden="true"></i>
-              </span>
-              <select class="form-select border border-success rounded-0 fs-6"
-                [disabled]="!canDownload('txt') || downloadingFormat !== null" [(ngModel)]="downloadMenuLanguage">
-                <option *ngFor="let option of translationOptions" [ngValue]="option.code || null">
-                  {{ option.labelKey | abpLocalization }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div *ngIf="downloadMenuLanguage" class="d-inline-flex align-items-center gap-2">
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="downloadingFormat !== null" (click)="downloadTranslatedResult(downloadMenuLanguage, 'docx')">
-              <i class="fa fa-file-word-o me-1" aria-hidden="true"></i>
-              DOCX
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="downloadingFormat !== null" (click)="downloadTranslatedResult(downloadMenuLanguage, 'pdf')">
-              <i class="fa fa-file-pdf-o me-1" aria-hidden="true"></i>
-              PDF
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="downloadingFormat !== null" (click)="downloadTranslatedResult(downloadMenuLanguage, 'txt')">
-              <i class="fa fa-file-text-o me-1" aria-hidden="true"></i>
-              TXT
-            </button>
-          </div>
-
-          <div class="d-inline-flex flex-column align-items-start gap-2">
-            <span class="fw-bold text-muted">
-              {{ 'Administration::Transcription:SummarizeTranslationLabel' | abpLocalization }}
-            </span>
-
-            <div class="d-flex flex-wrap gap-2 mb-3">
-              <div class="input-group" style="max-width: 340px">
-                <span class="input-group-text bg-white border border-success text-success">
-                  <i class="fa fa-language" aria-hidden="true"></i>
-                </span>
-                <select class="form-select border border-success rounded-0 fs-6"
-                  [disabled]="!canDownload('txt') || downloadingFormat !== null" [(ngModel)]="summaryMenuLanguage">
-                  <option *ngFor="let option of summaryLanguageOptions" [ngValue]="option.code || null">
-                    {{ option.labelKey | abpLocalization }}
-                  </option>
-                </select>
-              </div>
-
-              <div class="input-group" style="max-width: 340px">
-                <span class="input-group-text bg-white border border-success text-success">
-                  <i class="fa fa-list-ul" aria-hidden="true"></i>
-                </span>
-                <select class="form-select border border-success rounded-0 fs-6"
-                  [disabled]="!canDownload('txt') || downloadingFormat !== null" [(ngModel)]="selectedSummaryType">
-                  <option *ngFor="let option of summaryTypeOptions" [ngValue]="option.value || null">
-                    {{ option.labelKey | abpLocalization }}
-                  </option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div *ngIf="summaryMenuLanguage && selectedSummaryType" class="d-inline-flex align-items-center gap-2">
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="downloadingFormat !== null"
-              (click)="downloadSummaryResult(summaryMenuLanguage, selectedSummaryType, 'docx')">
-              <i class="fa fa-file-word-o me-1" aria-hidden="true"></i>
-              DOCX
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="downloadingFormat !== null"
-              (click)="downloadSummaryResult(summaryMenuLanguage, selectedSummaryType, 'pdf')">
-              <i class="fa fa-file-pdf-o me-1" aria-hidden="true"></i>
-              PDF
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="downloadingFormat !== null"
-              (click)="downloadSummaryResult(summaryMenuLanguage, selectedSummaryType, 'txt')">
-              <i class="fa fa-file-text-o me-1" aria-hidden="true"></i>
-              TXT
-            </button>
-          </div>
-
-
-
-        </div>
-
-        <div *ngIf="mediaError" class="state-banner state-error mb-0 mt-3">
-          {{ mediaError }}
-        </div>
-        <div *ngIf="!mediaUrl" class="state-banner state-empty mb-0 mt-3">
+        <div *ngIf="mediaError" class="state-banner state-error mt-3 mb-0">{{ mediaError }}</div>
+        <div *ngIf="!mediaUrl" class="state-banner state-empty mt-3 mb-0">
           {{ 'Administration::Transcription:NoVideoAudioSourceLabel' | abpLocalization }}
         </div>
-      </section>
+      </article>
 
-      <section class="transcript-panel border-none rounded-0 py-3">
+      <article class="transcript-panel border border-success rounded-0 p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <h4 class="fs-6 fw-bold mb-3">
-            {{ 'Administration::Transcription:TranscriptLabel' | abpLocalization }}
-          </h4>
-         
+          <h4 class="fs-6 fw-bold mb-3">{{ 'Administration::Transcription:TranscriptLabel' | abpLocalization }}</h4>
           <div class="d-inline-flex align-items-center gap-2 position-relative flex-wrap">
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="!canDownload('docx') || downloadingFormat !== null" (click)="downloadResult('docx')">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-success rounded-5"
+              [disabled]="!canDownload('docx') || downloadingFormat !== null"
+              (click)="downloadResult('docx')"
+            >
               <i class="fa fa-arrow-down" aria-hidden="true"></i>
               <span class="px-1 text-uppercase fs-6 fw-bold">docx</span>
               <i class="fa fa-file-word-o" aria-hidden="true"></i>
             </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="!canDownload('pdf') || downloadingFormat !== null" (click)="downloadResult('pdf')">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-success rounded-5"
+              [disabled]="!canDownload('pdf') || downloadingFormat !== null"
+              (click)="downloadResult('pdf')"
+            >
               <i class="fa fa-arrow-down" aria-hidden="true"></i>
               <span class="px-1 text-uppercase fs-6 fw-bold">pdf</span>
               <i class="fa fa-file-pdf-o" aria-hidden="true"></i>
             </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="!canDownload('txt') || downloadingFormat !== null" (click)="downloadResult('txt')">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-success rounded-5"
+              [disabled]="!canDownload('txt') || downloadingFormat !== null"
+              (click)="downloadResult('txt')"
+            >
               <i class="fa fa-arrow-down" aria-hidden="true"></i>
               <span class="px-1 text-uppercase fs-6 fw-bold">txt</span>
               <i class="fa fa-file-text-o" aria-hidden="true"></i>
@@ -182,100 +100,51 @@
           </div>
         </div>
 
-        <div *ngIf="downloadError" class="state-banner state-error mb-3">
-          {{ downloadError }}
-        </div>
-
-        <div *ngIf="summaryError" class="state-banner state-error mb-3">
-          {{ summaryError }}
-        </div>
-
-        <!-- <div class="summary-panel border border-success mb-3 p-3">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div>
-              <h5 class="fs-6 fw-bold mb-0">{{ 'Administration::Transcription:SummaryTitle' | abpLocalization }}</h5>
-              <small class="text-muted">{{ 'Administration::Transcription:SummaryDescription' | abpLocalization }}</small>
-            </div>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-5"
-              [disabled]="!canDownload('txt') || summarizing || translatingSummary"
-              (click)="summarizeTranscript()">
-              <i class="fa fa-magic me-1" aria-hidden="true"></i>
-              <ng-container *ngIf="summarizing">{{ 'Administration::Transcription:Summarizing' | abpLocalization }}</ng-container>
-              <ng-container *ngIf="!summarizing && summaryText">{{ 'Administration::Transcription:RegenerateSummary' | abpLocalization }}</ng-container>
-              <ng-container *ngIf="!summarizing && !summaryText">{{ 'Administration::Transcription:Summarize' | abpLocalization }}</ng-container>
-            </button>
-          </div>
-
-          <div *ngIf="summaryText" class="summary-result">
-            <p class="mb-3">{{ summaryText }}</p>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <label class="small fw-semibold mb-0">{{ 'Administration::Transcription:TranslateSummary' | abpLocalization }}</label>
-              <button *ngFor="let language of translationOptions.slice(1)" type="button"
-                class="btn btn-sm btn-outline-success rounded-5"
-                [disabled]="translatingSummary || language.code === summaryLanguage"
-                (click)="translateSummary(language.code)">
-                {{ language.label }}
-              </button>
-            </div>
-          </div>
-        </div> -->
-
-        <div *ngIf="translationError" class="state-banner state-error mb-3">
-          {{ translationError }}
-        </div>
-
-        <!-- <div class="translation-panel border border-success mb-3 p-3">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div>
-              <h5 class="fs-6 fw-bold mb-0">{{ 'Administration::Transcription:TranslationPaneTitle' | abpLocalization }}</h5>
-              <small class="text-muted">{{ 'Administration::Transcription:TranslationPaneDescription' | abpLocalization }}</small>
-            </div>
-            <div class="d-inline-flex align-items-center gap-2">
-              <select class="form-select form-select-sm border-success"
-                [disabled]="!canDownload('txt') || translatingTranscript"
-                [ngModel]="translationLanguage"
-                (ngModelChange)="translateTranscript($event)">
-                <option value="">{{ 'Administration::Transcription:SelectTargetLanguage' | abpLocalization }}</option>
-                <option *ngFor="let language of translationOptions.slice(1)" [value]="language.code">
-                  {{ language.label }}
-                </option>
-              </select>
-            </div>
-          </div>
-          <div *ngIf="translatingTranscript" class="small text-muted">
-            {{ 'Administration::Transcription:Translating' | abpLocalization }}
-          </div>
-          <div *ngIf="translationText && !translatingTranscript" class="translation-result">
-            {{ translationText }}
-          </div>
-        </div> -->
+        <div *ngIf="downloadError" class="state-banner state-error mb-3">{{ downloadError }}</div>
+        <div *ngIf="translationError" class="state-banner state-error mb-3">{{ translationError }}</div>
+        <div *ngIf="summaryError" class="state-banner state-error mb-3">{{ summaryError }}</div>
 
         <div class="transcript-search-bar mb-3">
           <div class="transcript-search-input-wrap">
             <i class="fa fa-search transcript-search-icon" aria-hidden="true"></i>
-            <input type="text" class="form-control border border-success rounded-0 ps-4 fs-6 transcript-search-input"
-              [placeholder]="'Administration::Transcription:SearchPlaceholder' | abpLocalization" [value]="searchQuery"
-              (input)="onSearchChange($any($event.target).value)" />
-            <button *ngIf="searchQuery" type="button" class="transcript-search-clear" (click)="clearSearch()"
-              [attr.aria-label]="'Administration::Transcription:ClearSearchAria' | abpLocalization">
+            <input
+              type="text"
+              class="form-control border border-success rounded-0 ps-4 fs-6 transcript-search-input"
+              [placeholder]="'Administration::Transcription:SearchPlaceholder' | abpLocalization"
+              [value]="searchQuery"
+              (input)="onSearchChange($any($event.target).value)"
+            />
+            <button
+              *ngIf="searchQuery"
+              type="button"
+              class="transcript-search-clear"
+              (click)="clearSearch()"
+              [attr.aria-label]="'Administration::Transcription:ClearSearchAria' | abpLocalization"
+            >
               <i class="fa fa-times" aria-hidden="true"></i>
             </button>
           </div>
           <div class="transcript-search-nav" *ngIf="searchQuery">
             <span class="transcript-search-count fs-6">
-              <ng-container *ngIf="searchMatchCount > 0">{{ currentMatchIndex + 1 }} / {{ searchMatchCount
-                }}</ng-container>
-              <ng-container *ngIf="searchMatchCount === 0">{{ 'Administration::Transcription:NoSearchResults' |
-                abpLocalization }}</ng-container>
+              <ng-container *ngIf="searchMatchCount > 0">{{ currentMatchIndex + 1 }} / {{ searchMatchCount }}</ng-container>
+              <ng-container *ngIf="searchMatchCount === 0">{{ 'Administration::Transcription:NoSearchResults' | abpLocalization }}</ng-container>
             </span>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-0" [disabled]="searchMatchCount === 0"
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-success rounded-0"
+              [disabled]="searchMatchCount === 0"
               (click)="navigateSearch(-1)"
-              [attr.aria-label]="'Administration::Transcription:PreviousMatchAria' | abpLocalization">
+              [attr.aria-label]="'Administration::Transcription:PreviousMatchAria' | abpLocalization"
+            >
               <i class="fa fa-chevron-up" aria-hidden="true"></i>
             </button>
-            <button type="button" class="btn btn-sm btn-outline-success rounded-0" [disabled]="searchMatchCount === 0"
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-success rounded-0"
+              [disabled]="searchMatchCount === 0"
               (click)="navigateSearch(1)"
-              [attr.aria-label]="'Administration::Transcription:NextMatchAria' | abpLocalization">
+              [attr.aria-label]="'Administration::Transcription:NextMatchAria' | abpLocalization"
+            >
               <i class="fa fa-chevron-down" aria-hidden="true"></i>
             </button>
           </div>
@@ -285,79 +154,168 @@
         <div *ngIf="!transcriptParseError && !hasTranscript" class="state-banner state-empty mb-3">
           {{ 'Administration::Transcription:NoTranscriptLabel' | abpLocalization }}
         </div>
+
         <div *ngIf="hasTranscript" #transcriptScrollHost class="transcript-scroll-host">
-          <div *ngFor="let line of transcriptLines; trackBy: trackByLine" class="transcript-line"
-            [class.line-active]="isLineActive(line.id)" [class.line-hover]="hoveredLineId === line.id"
-            (mouseenter)="onLineHover(line.id)" (mouseleave)="onLineHover(null)" (click)="onLineClick(line)">
+          <div
+            *ngFor="let line of transcriptLines; trackBy: trackByLine"
+            class="transcript-line"
+            [class.line-active]="isLineActive(line.id)"
+            [class.line-hover]="hoveredLineId === line.id"
+            (mouseenter)="onLineHover(line.id)"
+            (mouseleave)="onLineHover(null)"
+            (click)="onLineClick(line)"
+          >
             <ng-container *ngFor="let segment of getDisplaySegments(line); trackBy: trackBySegment">
-              <span *ngIf="segment.word; else plainText" class="transcript-word"
+              <span
+                *ngIf="segment.word; else plainText"
+                class="transcript-word"
                 [class.search-match]="segment.isSearchMatch"
                 [class.search-match-current]="segment.isSearchMatch && segment.searchMatchIndex === currentMatchIndex"
-                [attr.data-word-id]="segment.word?.id" [attr.data-search-idx]="segment.searchMatchIndex ?? null"
+                [attr.data-word-id]="segment.word?.id"
+                [attr.data-search-idx]="segment.searchMatchIndex ?? null"
                 [class.word-active]="segment.word ? isWordActive(segment.word.id) : false"
                 [class.word-hover]="segment.word ? hoveredWordId === segment.word.id : false"
                 (mouseenter)="segment.word && onWordHover(segment.word.id, line.id)"
                 (mouseleave)="onWordHover(null, null)"
-                (click)="segment.word && onWordClick(segment.word); $event.stopPropagation()">{{ segment.text }}</span>
+                (click)="segment.word && onWordClick(segment.word); $event.stopPropagation()"
+                >{{ segment.text }}</span
+              >
               <ng-template #plainText>
-                <span [class.search-match]="segment.isSearchMatch"
+                <span
+                  [class.search-match]="segment.isSearchMatch"
                   [class.search-match-current]="segment.isSearchMatch && segment.searchMatchIndex === currentMatchIndex"
-                  [attr.data-search-idx]="segment.searchMatchIndex ?? null">{{ segment.text }}</span>
+                  [attr.data-search-idx]="segment.searchMatchIndex ?? null"
+                  >{{ segment.text }}</span
+                >
               </ng-template>
             </ng-container>
           </div>
         </div>
-      </section>
-    </div>
+      </article>
+    </section>
 
-    <section class="mt-4 pt-4 border-top border-success">
-      <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center mb-3 gap-2">
-        <h4 class="fs-5 fw-bold mb-0">
-          {{ 'Administration::Transcription:PreviewLabel' | abpLocalization }}
-        </h4>
-        <small class="text-muted">
-          {{ 'Administration::Transcription:PreviewDescription' | abpLocalization }}
-        </small>
-      </div>
+    <section class="bottom-tabs-section mt-4 pt-4 border-top border-success">
+      <ul class="nav nav-pills mb-3 gap-2" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link rounded-5 px-4" [class.active]="activeBottomTab === 'translation'" (click)="setBottomTab('translation')">{{ 'Administration::Transcription:Translation' | abpLocalization }}</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link rounded-5 px-4" [class.active]="activeBottomTab === 'summarization'" (click)="setBottomTab('summarization')">{{ 'Administration::Transcription:Summarization' | abpLocalization }}</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link rounded-5 px-4" [class.active]="activeBottomTab === 'reporting'" (click)="setBottomTab('reporting')">{{ 'Administration::Transcription:ReportGeneration' | abpLocalization }}</button>
+        </li>
+      </ul>
 
-      <div class="row g-3">
-        <div class="col-12 col-xl-6 d-flex">
-          <div class="w-100 border border-success rounded-3 p-3 h-100 d-flex flex-column"
-            style="min-height: 320px; max-height: 450px;">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <h5 class="fs-6 fw-bold mb-0">
-                {{ 'Administration::Transcription:DownloadedTranslationLabel' | abpLocalization }}
-              </h5>
-              <small *ngIf="translatedPreviewLanguage" class="text-muted text-uppercase">{{ translatedPreviewLanguage
-                }}</small>
+      <div class="tab-content-shell border border-success rounded-0 p-3">
+        <div *ngIf="activeBottomTab === 'translation'">
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <div class="input-group" style="max-width: 360px">
+              <span class="input-group-text bg-white border border-success text-success fw-semibold">{{ 'Administration::Transcription:TranslationLanguageLabel' | abpLocalization }}</span>
+              <span class="input-group-text bg-white border border-success text-success"><i class="fa fa-language" aria-hidden="true"></i></span>
+              <select class="form-select border border-success rounded-0" [(ngModel)]="translationLanguage">
+                <option *ngFor="let option of translationOptions" [ngValue]="option.code || null">{{ option.labelKey | abpLocalization }}</option>
+              </select>
             </div>
-            <div class="small text-muted mb-2" *ngIf="!translatedPreviewText">
-              {{ 'Administration::Transcription:PreviewTranslationEmpty' | abpLocalization }}
-            </div>
-            <div class="flex-grow-1 overflow-auto fs-6" style="white-space: pre-wrap;">
-              {{ translatedPreviewText }}
-            </div>
+
+            <button type="button" class="btn btn-success rounded-5 px-4" [disabled]="!translationLanguage || translatingTranscript || !canDownload('txt')" (click)="translateTranscript(translationLanguage)">
+              <i class="fa fa-language me-2" aria-hidden="true"></i>
+              {{ translatingTranscript ? ('Administration::Transcription:Translating' | abpLocalization) : ('Administration::Transcription:GenerateTranslation' | abpLocalization) }}
+            </button>
+          </div>
+
+          <textarea class="form-control border border-success rounded-0 tab-output-textarea" readonly [value]="translationText" [placeholder]="'Administration::Transcription:TranslationOutputPlaceholder' | abpLocalization"></textarea>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="button" class="btn btn-sm btn-outline-success rounded-5" [disabled]="!translationText" (click)="downloadResult('docx', translationText, translationLanguage)">DOCX</button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-5" [disabled]="!translationText" (click)="downloadResult('pdf', translationText, translationLanguage)">PDF</button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-5" [disabled]="!translationText" (click)="downloadResult('txt', translationText, translationLanguage)">TXT</button>
           </div>
         </div>
 
-        <div class="col-12 col-xl-6 d-flex">
-          <div class="w-100 border border-success rounded-3 p-3 h-100 d-flex flex-column"
-            style="min-height: 320px; max-height: 450px;">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <h5 class="fs-6 fw-bold mb-0">
-                {{ 'Administration::Transcription:DownloadedSummaryLabel' | abpLocalization }}
-              </h5>
-              <small *ngIf="summaryPreviewLanguage" class="text-muted">
-                {{ summaryPreviewLanguage | uppercase }}
-                <span *ngIf="summaryPreviewType"> • {{ summaryPreviewType }}</span>
-              </small>
+        <div *ngIf="activeBottomTab === 'summarization'">
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <div class="input-group" style="max-width: 320px">
+              <span class="input-group-text bg-white border border-success text-success fw-semibold">{{ 'Administration::Transcription:SummaryLanguageLabel' | abpLocalization }}</span>
+              <span class="input-group-text bg-white border border-success text-success"><i class="fa fa-language" aria-hidden="true"></i></span>
+              <select class="form-select border border-success rounded-0" [(ngModel)]="summaryMenuLanguage">
+                <option *ngFor="let option of summaryLanguageOptions" [ngValue]="option.code || null">{{ option.labelKey | abpLocalization }}</option>
+              </select>
             </div>
-            <div class="small text-muted mb-2" *ngIf="!summaryPreviewText">
-              {{ 'Administration::Transcription:PreviewSummaryEmpty' | abpLocalization }}
+
+            <div class="input-group" style="max-width: 320px">
+              <span class="input-group-text bg-white border border-success text-success fw-semibold">{{ 'Administration::Transcription:SummaryTypeLabel' | abpLocalization }}</span>
+              <span class="input-group-text bg-white border border-success text-success"><i class="fa fa-list-ul" aria-hidden="true"></i></span>
+              <select class="form-select border border-success rounded-0" [(ngModel)]="selectedSummaryType">
+                <option *ngFor="let option of summaryTypeOptions" [ngValue]="option.value || null">{{ option.labelKey | abpLocalization }}</option>
+              </select>
             </div>
-            <div class="flex-grow-1 overflow-auto fs-6" style="white-space: pre-wrap;">
-              {{ summaryPreviewText }}
+
+            <button type="button" class="btn btn-success rounded-5 px-4" [disabled]="summarizing || !canDownload('txt')" (click)="generateSummaryFromSelection()">
+              <i class="fa fa-magic me-2" aria-hidden="true"></i>
+              {{ summarizing ? ('Administration::Transcription:Summarizing' | abpLocalization) : ('Administration::Transcription:GenerateSummary' | abpLocalization) }}
+            </button>
+          </div>
+
+          <textarea class="form-control border border-success rounded-0 tab-output-textarea" readonly [value]="summaryText" [placeholder]="'Administration::Transcription:SummaryOutputPlaceholder' | abpLocalization"></textarea>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="button" class="btn btn-sm btn-outline-success rounded-5" [disabled]="!summaryText" (click)="downloadResult('docx', summaryText, summaryLanguage)">DOCX</button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-5" [disabled]="!summaryText" (click)="downloadResult('pdf', summaryText, summaryLanguage)">PDF</button>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-5" [disabled]="!summaryText" (click)="downloadResult('txt', summaryText, summaryLanguage)">TXT</button>
+          </div>
+        </div>
+
+        <div *ngIf="activeBottomTab === 'reporting'">
+          <div class="row g-3">
+            <div class="col-12 col-xl-8">
+              <label class="form-label fw-semibold mb-2">{{ 'Administration::Transcription:ReportGeneration' | abpLocalization }}</label>
+              <div class="report-editor form-control border border-success rounded-0" contenteditable="true" [innerHTML]="reportEditorHtml" (input)="onReportEditorInput($event)"></div>
             </div>
+
+            <div class="col-12 col-xl-4">
+              <label class="form-label fw-semibold mb-2">{{ 'Administration::Transcription:ReportPromptLabel' | abpLocalization }}</label>
+              <textarea
+                class="form-control border border-success rounded-0 report-prompt-input"
+                [(ngModel)]="reportPrompt"
+                [placeholder]="'Administration::Transcription:ReportPromptPlaceholder' | abpLocalization"
+              ></textarea>
+
+              <label class="form-label fw-semibold mb-2 mt-3">{{ 'Administration::Transcription:AttachFilesForCopilotPrompt' | abpLocalization }}</label>
+              <input #reportFileInput type="file" class="d-none" multiple (change)="onReportFilesSelected($event)" />
+              <button type="button" class="btn btn-outline-success rounded-5 w-100 d-inline-flex align-items-center justify-content-center gap-2" (click)="reportFileInput.click()">
+                <span class="add-file-plus-badge" aria-hidden="true">+</span>
+                <span>{{ 'Administration::Transcription:AddFiles' | abpLocalization }}</span>
+              </button>
+              <div class="small text-muted mt-2" *ngIf="reportAttachments.length > 0">
+                {{ reportAttachments.length }} {{ 'Administration::Transcription:FilesAttached' | abpLocalization }}
+              </div>
+
+              <div class="report-file-list mt-3" *ngIf="reportAttachments.length > 0">
+                <div class="report-file-item" *ngFor="let file of reportAttachments; let i = index">
+                  <span>{{ file.name }}</span>
+                  <button type="button" class="btn btn-sm btn-outline-success rounded-5" (click)="removeReportAttachment(i)">{{ 'Administration::Transcription:Remove' | abpLocalization }}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="reportError" class="state-banner state-error mt-3 mb-0">{{ reportError }}</div>
+          <div *ngIf="reportStatus" class="state-banner state-loading mt-3 mb-0">{{ reportStatus }}</div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="button" class="btn btn-success rounded-5 px-4" [disabled]="reportGenerating" (click)="generateReportDraft()">
+              <i class="fa fa-magic me-2" aria-hidden="true"></i>
+              {{ reportGenerating ? ('Administration::Transcription:Generating' | abpLocalization) : ('Administration::Transcription:GenerateReport' | abpLocalization) }}
+            </button>
+            <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="downloadReport('docx')">
+              <i class="fa fa-file-word-o me-2" aria-hidden="true"></i>
+              {{ 'Administration::Transcription:DownloadWord' | abpLocalization }}
+            </button>
+            <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="downloadReport('pdf')">
+              <i class="fa fa-file-pdf-o me-2" aria-hidden="true"></i>
+              {{ 'Administration::Transcription:DownloadPDF' | abpLocalization }}
+            </button>
           </div>
         </div>
       </div>

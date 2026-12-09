@@ -43,7 +43,7 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
         return;
       }
 
-      void this.refresh();
+      void this.refreshStatusOnly();
       this.startPolling();
     });
   }
@@ -78,9 +78,25 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     this.error = null;
 
     try {
+      // Manual refresh reconciles the DB record with upstream links/status.
+      await this.loadRecord();
       await this.loadUpstreamStatus();
       await this.loadSubmissionStatus();
-      await this.loadRecord();
+    } finally {
+      this.pollInFlight = false;
+    }
+  }
+
+  private async refreshStatusOnly(): Promise<void> {
+    if (!this.sourceReferenceId || this.pollInFlight) return;
+
+    this.pollInFlight = true;
+    this.error = null;
+
+    try {
+      // Polling should reflect WIPO/submission status only; no record reconciliation call here.
+      await this.loadUpstreamStatus();
+      await this.loadSubmissionStatus();
     } finally {
       this.pollInFlight = false;
     }
@@ -171,7 +187,6 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
         this.stopPolling();
       }
 
-      await this.loadRecord();
     } catch {
       // Keep the submission status visible when upstream status is temporarily unavailable.
     }
@@ -197,7 +212,7 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     this.stopPolling();
     this.pollHandle = setInterval(() => {
       if (this.isActive) {
-        void this.refresh();
+        void this.refreshStatusOnly();
       } else {
         this.stopPolling();
       }

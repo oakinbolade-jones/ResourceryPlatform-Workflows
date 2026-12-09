@@ -82,6 +82,13 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
   summaryPreviewText: string | null = null;
   summaryPreviewLanguage: string | null = null;
   summaryPreviewType: string | null = null;
+  activeBottomTab: 'translation' | 'summarization' | 'reporting' = 'translation';
+  reportEditorHtml = '';
+  reportPrompt = '';
+  reportAttachments: File[] = [];
+  reportError: string | null = null;
+  reportStatus: string | null = null;
+  reportGenerating = false;
 
   private allWords: TranscriptWord[] = [];
   private playbackFrame: number | null = null;
@@ -588,8 +595,8 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     return transcriptValue.trim();
   }
 
-  private summarizeTranscriptText(): string {
-    const transcriptText = this.getTranscriptText();
+  private summarizeTranscriptText(inputText?: string): string {
+    const transcriptText = (inputText ?? this.getTranscriptText()).trim();
     if (!transcriptText) {
       return '';
     }
@@ -622,17 +629,31 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
         this.http.post<{ summary?: string; Summary?: string }>(this.summaryEndpoint, payload)
       );
 
-      const summaryText = response?.summary ?? response?.Summary ?? '';
-      if (summaryText.trim()) {
+      let summaryText = (response?.summary ?? response?.Summary ?? '').trim();
+      if (summaryText) {
+        const normalizedTargetLanguage = this.normalizeLanguageCode(targetLanguage);
+        if (normalizedTargetLanguage && normalizedTargetLanguage !== 'en') {
+          summaryText = await this.translateText(summaryText, 'xx', normalizedTargetLanguage);
+        }
+
         return summaryText;
       }
     } catch (error) {
       console.warn('Summary endpoint call failed; falling back to local summary generation.', error);
     }
 
-    const fallbackSummary = this.summarizeTranscriptText();
+    let fallbackSummary = this.summarizeTranscriptText(text);
     if (!fallbackSummary.trim()) {
       throw new Error('The summarization service returned no summary content.');
+    }
+
+    const normalizedFallbackTargetLanguage = this.normalizeLanguageCode(targetLanguage);
+    if (normalizedFallbackTargetLanguage && normalizedFallbackTargetLanguage !== 'en') {
+      fallbackSummary = await this.translateText(
+        fallbackSummary,
+        'xx',
+        normalizedFallbackTargetLanguage
+      );
     }
 
     return fallbackSummary;
@@ -719,6 +740,38 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
       if (!this.summaryText) {
         throw new Error('The summarization service returned no summary.');
       }
+    } catch (error) {
+      this.summaryError =
+        error instanceof Error ? error.message : 'Unable to summarize the transcription.';
+    } finally {
+      this.summarizing = false;
+    }
+  }
+
+  async generateSummaryFromSelection(): Promise<void> {
+    const transcriptText = this.getTranscriptText();
+    if (!transcriptText) {
+      this.summaryError = 'No transcript text is available to summarize.';
+      return;
+    }
+
+    const language = this.normalizeLanguageCode(
+      this.summaryMenuLanguage || this.transcription?.language || 'en'
+    );
+    const summaryType = this.selectedSummaryType || this.availableSummaryTypes[0].value;
+
+    this.summaryError = null;
+    this.summarizing = true;
+
+    try {
+      const sourceLanguage = this.normalizeLanguageCode(this.transcription?.language ?? 'en');
+      const textToSummarize =
+        sourceLanguage === language
+          ? transcriptText
+          : await this.translateText(transcriptText, sourceLanguage, language);
+
+      this.summaryText = await this.summarizeText(textToSummarize, language, summaryType);
+      this.summaryLanguage = language;
     } catch (error) {
       this.summaryError =
         error instanceof Error ? error.message : 'Unable to summarize the transcription.';
@@ -849,8 +902,15 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
       this.downloadError = null;
       this.downloadingFormat = format;
       const normalizedLanguageCode = this.normalizeLanguageCode(languageCode);
+      const sourceLanguage = this.normalizeLanguageCode(this.transcription?.language ?? 'en');
+      const transcriptText = this.getTranscriptText();
+      const textToSummarize =
+        sourceLanguage === normalizedLanguageCode
+          ? transcriptText
+          : await this.translateText(transcriptText, sourceLanguage, normalizedLanguageCode);
+
       const summaryText = await this.summarizeText(
-        this.getTranscriptText(),
+        textToSummarize,
         normalizedLanguageCode,
         summaryType
       );
@@ -946,6 +1006,135 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     link.click();
     document.body.removeChild(link);
     window.URL.revokeObjectURL(objectUrl);
+  }
+
+  setBottomTab(tab: 'translation' | 'summarization' | 'reporting'): void {
+    this.activeBottomTab = tab;
+  }
+
+  onReportEditorInput(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    this.reportEditorHtml = target?.innerHTML ?? '';
+  }
+
+  onReportFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const files = input?.files;
+    if (!files || files.length === 0) {
+      return;
+    }
+
+    const incoming = Array.from(files);
+    this.reportAttachments = [...this.reportAttachments, ...incoming];
+
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  removeReportAttachment(index: number): void {
+    if (index < 0 || index >= this.reportAttachments.length) {
+      return;
+    }
+
+    this.reportAttachments = this.reportAttachments.filter((_, idx) => idx !== index);
+  }
+
+  async generateReportDraft(): Promise<void> {
+    const transcriptText = this.getTranscriptText();
+    const summary = this.summaryText.trim();
+    const translation = this.translationText.trim();
+
+    if (!transcriptText && !summary && !translation) {
+      this.reportError = 'No transcript, summary, or translation text is available to generate a report.';
+      this.reportStatus = null;
+      return;
+    }
+
+    this.reportError = null;
+    this.reportStatus = null;
+    this.reportGenerating = true;
+
+    try {
+      const title = this.escapeHtml(this.transcription?.title || 'Transcription Report');
+      const generatedAt = new Date().toLocaleString();
+      const prompt = this.reportPrompt.trim();
+      const summarySection = summary || 'No summary generated yet.';
+      const translationSection = translation || 'No translation generated yet.';
+      const transcriptExcerpt = (transcriptText || '').slice(0, 4000);
+      const promptSection = prompt || 'No additional reporting prompt provided.';
+      const attachmentList = this.reportAttachments.length
+        ? `<ul>${this.reportAttachments.map(file => `<li>${this.escapeHtml(file.name)}</li>`).join('')}</ul>`
+        : '<p>No supporting files attached.</p>';
+
+      this.reportEditorHtml = `
+        <h3>${title}</h3>
+        <p><strong>Generated:</strong> ${this.escapeHtml(generatedAt)}</p>
+        <h4>Executive Summary</h4>
+        <p>${this.escapeHtml(summarySection).replace(/\n/g, '<br>')}</p>
+        <h4>Translation Snapshot</h4>
+        <p>${this.escapeHtml(translationSection).replace(/\n/g, '<br>')}</p>
+        <h4>Transcript Excerpt</h4>
+        <p>${this.escapeHtml(transcriptExcerpt).replace(/\n/g, '<br>')}</p>
+        <h4>Additional Prompt</h4>
+        <p>${this.escapeHtml(promptSection).replace(/\n/g, '<br>')}</p>
+        <h4>Copilot Prompt Attachments</h4>
+        ${attachmentList}
+      `.trim();
+
+      this.reportStatus = 'Report draft generated. You can edit it in the editor before downloading.';
+    } catch (error) {
+      this.reportError = error instanceof Error ? error.message : 'Unable to generate report draft.';
+    } finally {
+      this.reportGenerating = false;
+    }
+  }
+
+  downloadReport(format: 'docx' | 'pdf'): void {
+    const reportText = this.htmlToPlainText(this.reportEditorHtml).trim();
+    if (!reportText) {
+      this.reportError = 'Report content is empty. Generate or edit report content before downloading.';
+      return;
+    }
+
+    this.reportError = null;
+    const fileName = this.resolveReportFileName(format);
+    const mimeType = this.resolveDownloadMimeType(format);
+    const blob = this.createTranslatedFileBlob(format, reportText);
+    this.triggerDownload(blob, fileName, mimeType);
+  }
+
+  private resolveReportFileName(format: 'docx' | 'pdf'): string {
+    const now = new Date();
+    const timestamp = [
+      now.getFullYear().toString(),
+      (now.getMonth() + 1).toString().padStart(2, '0'),
+      now.getDate().toString().padStart(2, '0'),
+      now.getHours().toString().padStart(2, '0'),
+      now.getMinutes().toString().padStart(2, '0'),
+      now.getSeconds().toString().padStart(2, '0'),
+    ].join('');
+
+    return `${timestamp}-transcription-report.${format}`;
+  }
+
+  private htmlToPlainText(html: string): string {
+    if (!html.trim()) {
+      return '';
+    }
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    return (container.textContent || container.innerText || '').trim();
+  }
+
+  private escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   private resolveTranslatedFileName(format: 'docx' | 'pdf' | 'txt', languageCode: string): string {

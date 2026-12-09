@@ -2,7 +2,7 @@
     "culture": "en",
     "texts": {
         "AppName": "ECOWAS SmartServe Platform",
-        "Account:UsernameOrEmail": "Username or Email",
+        "Account:UsernameOrEmail": "Username",
         "Account:CurrentPassword": "Current Password",
         "Account:ManageAccount": "Manage Account",
         "Account:ManageAccountDescription": "Manage your account settings and security options.",
@@ -1894,10 +1894,9 @@
         "Transcription:StageFailed": "Failed",
         "SpeechToText": "Speech-To-Text",
         "Permission:Mailing": "Mailing",
-        
         "Permission:Mailing.Mail": "Mail",
         "Permission:Mailing:SendMail": "Send Mail",
-         "Transcription:StatusPageDescription": "Monitor this transcription job while it is queued or processing.",
+        "Transcription:StatusPageDescription": "Monitor this transcription job while it is queued or processing.",
         "Transcription:TranscriptionIdLabel": "Transcription ID",
         "Transcription:StatusProcessingMessage": "Your transcription is still processing. You may close or refresh this page; the job will continue in the background.",
         "Transcription:StatusCompletedMessage": "Processing completed successfully. View the transcription record for the result.",
@@ -1940,6 +1939,18 @@
         "Permission:Workflow:TranscriptionDistributions:Update": "Update Transcription Distributions",
         "Permission:Workflow:TranscriptionDistributions:Delete": "Delete Transcription Distributions",
         "Permission:Workflow:TranscriptionDistributions:View": "View Transcription Distributions",
-        "Permission:Workflow:TranscriptionDistributions:List": "List Transcription Distributions"
+        "Permission:Workflow:TranscriptionDistributions:List": "List Transcription Distributions",
+        "Transcription:Translation": "Translation",
+        "Transcription:Summarization": "Summarization",
+        "Transcription:ReportGeneration": "Report Generation",
+        "Transcription:TranslationLanguageLabel": "Language",
+        "Transcription:SummaryLanguageLabel": "Language",
+        "Transcription:SummaryTypeLabel": "Summary Type",
+        "Transcription:GenerateTranslation": "Generate Translation",
+        "Transcription:GenerateSummary": "Generate Summary",
+        "Transcription:ReportPromptLabel": "Report Prompt",
+         "Transcription:ReportPromptPlaceholder": "Enter report prompt",
+          "Transcription:FilesAttached": "Files Attached"
+
     }
 }

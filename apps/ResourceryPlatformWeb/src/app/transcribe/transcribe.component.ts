@@ -137,7 +137,7 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
   private disposeTooltips(): void {
     this.tooltipInstances.forEach(t => {
       try {
-        t.hide();
+        // Calling hide() before dispose() can trigger async listeners after _activeTrigger is nulled.
         t.dispose();
       } catch { /* already removed */ }
     });
