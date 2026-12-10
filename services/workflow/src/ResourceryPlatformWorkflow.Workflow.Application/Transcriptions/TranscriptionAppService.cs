@@ -40,6 +40,16 @@ public class TranscriptionAppService(
     {
         Check.NotNull(input, nameof(input));
 
+        var sourceReferenceId = input.SourceReferenceId?.Trim();
+        if (!string.IsNullOrWhiteSpace(sourceReferenceId))
+        {
+            var existing = await GetBySourceReferenceIdAsync(sourceReferenceId);
+            if (existing != null)
+            {
+                return existing;
+            }
+        }
+
         input.LinkToVideo = DeriveLinkToVideo(input.LinkToVideo, input.LinkJson, input.LinkHtml);
 
         var transcription = await _transcriptionManager.CreateAsync(
@@ -56,7 +66,7 @@ public class TranscriptionAppService(
             input.InputSource
         );
 
-        transcription.SetSourceReferenceId(input.SourceReferenceId);
+        transcription.SetSourceReferenceId(sourceReferenceId);
         transcription.SetLinkJson(input.LinkJson);
         transcription.SetLinkSrt(input.LinkSrt);
         transcription.SetLinkHtml(input.LinkHtml);
@@ -66,8 +76,24 @@ public class TranscriptionAppService(
         transcription.SetDocumentData(Array.Empty<byte>());
         transcription.SetDocumentExtension(input.DocumentExtension);
 
-        transcription = await _transcriptionRepository.InsertAsync(transcription, autoSave: true);
-        return Map(transcription);
+        try
+        {
+            transcription = await _transcriptionRepository.InsertAsync(transcription, autoSave: true);
+            return Map(transcription);
+        }
+        catch (Exception)
+        {
+            if (!string.IsNullOrWhiteSpace(sourceReferenceId))
+            {
+                var concurrentExisting = await GetBySourceReferenceIdAsync(sourceReferenceId);
+                if (concurrentExisting != null)
+                {
+                    return concurrentExisting;
+                }
+            }
+
+            throw;
+        }
     }
 
     [Authorize]

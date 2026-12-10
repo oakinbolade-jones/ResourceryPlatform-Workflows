@@ -62,6 +62,17 @@ public class WipoSubmissionProcessor(
 
         staged.Status = "Submitting";
         staged.LastUpdatedUtc = DateTime.UtcNow;
+
+        if (!string.IsNullOrWhiteSpace(staged.WipoUploadResponseRaw)
+            && staged.WipoUploadResponseRaw.IndexOf("Uploaded files", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            _logger.LogInformation(
+                "Skipping duplicate WIPO upload because it was already acknowledged. SourceReferenceId={SourceReferenceId}",
+                sourceReferenceId
+            );
+            return;
+        }
+
         await SetPendingTranscriptionAsync(staged);
 
         try
@@ -109,31 +120,50 @@ public class WipoSubmissionProcessor(
             }
 
             var usedFilePartName = "data";
-            var response = await SendUploadAsync(usedFilePartName);
-            var payload = await response.Content.ReadAsStringAsync();
+            HttpResponseMessage response = null;
+            string payload = string.Empty;
 
-            _logger.LogInformation(
-                "Queued WIPO upload response. StatusCode={StatusCode}, FilePartName={FilePartName}, BodySnippet={BodySnippet}",
-                (int)response.StatusCode,
-                usedFilePartName,
-                TruncateForLog(payload)
-            );
-
-            if (!response.IsSuccessStatusCode)
+            const int attemptLimit = 3;
+            for (var attempt = 1; attempt <= attemptLimit; attempt++)
             {
-                usedFilePartName = "file";
-                response = await SendUploadAsync(usedFilePartName);
-                payload = await response.Content.ReadAsStringAsync();
+                usedFilePartName = attempt == 3 ? "file" : "data";
 
-                _logger.LogWarning(
-                    "Queued WIPO upload retry response. StatusCode={StatusCode}, FilePartName={FilePartName}, BodySnippet={BodySnippet}",
-                    (int)response.StatusCode,
-                    usedFilePartName,
-                    TruncateForLog(payload)
-                );
+                try
+                {
+                    response = await SendUploadAsync(usedFilePartName);
+                    payload = await response.Content.ReadAsStringAsync();
+
+                    _logger.LogInformation(
+                        "Queued WIPO upload response. Attempt={Attempt}, StatusCode={StatusCode}, FilePartName={FilePartName}, BodySnippet={BodySnippet}",
+                        attempt,
+                        (int)response.StatusCode,
+                        usedFilePartName,
+                        TruncateForLog(payload)
+                    );
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        break;
+                    }
+                }
+                catch (HttpRequestException ex)
+                {
+                    payload = ex.Message;
+                    _logger.LogWarning(
+                        ex,
+                        "Queued WIPO upload connection failed. Attempt={Attempt}, SourceReferenceId={SourceReferenceId}",
+                        attempt,
+                        sourceReferenceId
+                    );
+                }
+
+                if (attempt < attemptLimit)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5 * attempt));
+                }
             }
 
-            if (!response.IsSuccessStatusCode)
+            if (response == null || !response.IsSuccessStatusCode)
             {
                 staged.Status = "SubmissionFailed";
                 staged.WipoUploadResponseRaw = payload;

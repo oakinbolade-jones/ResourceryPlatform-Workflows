@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/co
 import { ActivatedRoute } from '@angular/router';
 import { TranscriptionDto, TranscriptionService } from '../../proxy/workflow/transcriptions';
 import { environment } from '../../../environments/environment';
-import { HttpClient, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { LocalizationService, PermissionService } from '@abp/ng.core';
 
@@ -93,6 +93,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
   private allWords: TranscriptWord[] = [];
   private playbackFrame: number | null = null;
   private searchMatchPositions: Array<{ lineId: number }> = [];
+  private attemptedSourceReferenceFallback = false;
   private readonly downloadResultEndpoint = `${environment.apis.default.url}/api/workflow/transcription/download-result`;
   private readonly translationEndpoint = `${environment.apis.default.url}/api/workflow/translations/translate`;
   private readonly summaryEndpoint = `${environment.apis.default.url}/api/workflow/summarization/summarize`;
@@ -161,6 +162,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
 
     this.loading = true;
     this.error = null;
+    this.attemptedSourceReferenceFallback = false;
 
     this.transcriptionService.get(transcriptionId).subscribe({
       next: transcription => {
@@ -171,7 +173,13 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
 
         this.bindLoadedTranscription(transcription);
       },
-      error: () => {
+      error: error => {
+        if (this.shouldFallbackToSourceReferenceLookup(error, transcriptionId)) {
+          this.attemptedSourceReferenceFallback = true;
+          this.loadTranscriptionBySourceReferenceId(transcriptionId);
+          return;
+        }
+
         this.handleLoadError('Unable to load transcription.');
       },
     });
@@ -195,6 +203,31 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
         this.handleLoadError('Unable to load transcription.');
       },
     });
+  }
+
+  private shouldFallbackToSourceReferenceLookup(error: unknown, transcriptionId: string): boolean {
+    if (this.attemptedSourceReferenceFallback) {
+      return false;
+    }
+
+    if (!transcriptionId?.trim()) {
+      return false;
+    }
+
+    if (!(error instanceof HttpErrorResponse)) {
+      return false;
+    }
+
+    const code = this.extractApiErrorCode(error);
+    const isNotFoundCode = code === 'Workflow:Transcriptions:TranscriptionNotFound';
+    const isHttpNotFound = error.status === 404;
+
+    return isNotFoundCode || isHttpNotFound;
+  }
+
+  private extractApiErrorCode(error: HttpErrorResponse): string {
+    const payload = error.error as { error?: { code?: string } } | null;
+    return payload?.error?.code ?? '';
   }
 
   private bindLoadedTranscription(transcription: TranscriptionDto | null): void {

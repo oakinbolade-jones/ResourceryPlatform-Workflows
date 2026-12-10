@@ -122,13 +122,17 @@ public class MicrosoftGraphMailDeliveryService
 
     private void ValidateOptions()
     {
-        if (string.IsNullOrWhiteSpace(_options.TenantId) ||
-            string.IsNullOrWhiteSpace(_options.ClientId) ||
-            string.IsNullOrWhiteSpace(_options.ClientSecret) ||
-            string.IsNullOrWhiteSpace(_options.SenderAddress))
+        static bool IsMissing(string? value) =>
+            string.IsNullOrWhiteSpace(value) ||
+            value.Contains("__SET_VIA", StringComparison.OrdinalIgnoreCase);
+
+        if (IsMissing(_options.TenantId) ||
+            IsMissing(_options.ClientId) ||
+            IsMissing(_options.ClientSecret) ||
+            IsMissing(_options.SenderAddress))
         {
             throw new UserFriendlyException(
-                "Mail sending is not configured. Set MicrosoftGraph TenantId, ClientId, ClientSecret, and SenderAddress.");
+                "Mail sending is not configured. Set MicrosoftGraph TenantId, ClientId, ClientSecret, and SenderAddress as environment variables or app settings.");
         }
     }
 

@@ -96,7 +96,10 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.restoreStepOneDraft();
+    if (!this.restoreStepOneDraft()) {
+      this.transcriptionReferenceId = this.generateUuid();
+      this.persistStepOneDraft();
+    }
     void this.loadCameraDevices();
 
     const stepOneFields = ['Title', 'Description', 'EventDate', 'Language', 'TranscriptionMode'];
@@ -964,10 +967,10 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
     sessionStorage.setItem(this.transcriptionDraftStorageKey, JSON.stringify(draft));
   }
 
-  private restoreStepOneDraft(): void {
+  private restoreStepOneDraft(): boolean {
     const raw = sessionStorage.getItem(this.transcriptionDraftStorageKey);
     if (!raw) {
-      return;
+      return false;
     }
 
     try {
@@ -989,8 +992,10 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
       draft.sourceReferenceId = this.transcriptionReferenceId;
       this.isStepOneSaved = !!draft?.isSaved;
       sessionStorage.setItem(this.transcriptionDraftStorageKey, JSON.stringify(draft));
+      return true;
     } catch {
       sessionStorage.removeItem(this.transcriptionDraftStorageKey);
+      return false;
     }
   }
 
@@ -1257,5 +1262,36 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   goToTranscriptionListPage(): void {
     void this.router.navigate(['/transcribe/list']);
+  }
+
+  startNewTranscription(): void {
+    this.stopStatusPolling();
+    this.isStatusPollRequestInFlight = false;
+    this.isTranscribing = false;
+    this.isTranscriptionCompleted = false;
+    this.transcriptionStage = null;
+    this.transcribeStatus = null;
+    this.stepOneStatus = null;
+    this.transcriptionPercent = 0;
+    this.transcriptionId = null;
+    this.transcriptionReferenceId = this.generateUuid();
+    this.transcriptionResultLinks = null;
+    this.isStepOneSaved = false;
+
+    this.transcribeForm.reset({
+      Title: '',
+      Description: '',
+      DocumentSetUrl: '',
+      EventDate: new Date().toISOString().split('T')[0],
+      ThumbNailImage: '',
+      TranscriptionMode: 'upload',
+      Language: 'en',
+      OutputFormat: 'mp4',
+      VideoFile: null,
+    });
+
+    sessionStorage.removeItem(this.transcriptionDraftStorageKey);
+    this.persistStepOneDraft();
+    this.currentStep = 1;
   }
 }

@@ -308,6 +308,7 @@ public class TranscriptionController(
     [HttpPost("submit-to-wipo")]
     [RequestSizeLimit(MaxWipoRequestBodySizeBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxWipoRequestBodySizeBytes)]
+    [AllowAnonymous]
     public async Task<IActionResult> SubmitToWipoAsync([FromForm] SubmitToWipoInput input)
     {
         if (input.File == null || input.File.Length == 0)
@@ -329,6 +330,89 @@ public class TranscriptionController(
         var existing = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
         if (existing != null)
         {
+            var existingStatus = existing.Status?.Trim().ToLowerInvariant();
+            var isRetryableFailure = existingStatus is "submissionfailed" or "failed" or "error";
+
+            if (isRetryableFailure)
+            {
+                await _transcriptionAppService.UpdateSystemAsync(existing.Id, new UpdateTranscriptionDto
+                {
+                    Title = existing.Title,
+                    Description = existing.Description,
+                    IsPublic = existing.IsPublic,
+                    PublishedToWebCast = existing.PublishedToWebCast,
+                    DateOfTranscription = existing.DateOfTranscription,
+                    EventDate = existing.EventDate,
+                    MediaFile = input.File.FileName,
+                    Language = language,
+                    InputeFormat = NormalizeExtension(input.InputFormat, input.File.FileName),
+                    Status = "Queued",
+                    InputSource = input.InputSource,
+                    SourceReferenceId = sourceReferenceId,
+                    DocumentExtension = existing.DocumentExtension,
+                    LinkJson = existing.LinkJson,
+                    LinkSrt = existing.LinkSrt,
+                    LinkHtml = existing.LinkHtml,
+                    LinkToVideo = existing.LinkToVideo,
+                    LinkTxt = existing.LinkTxt,
+                    LinkDocx = existing.LinkDocx,
+                    LinkVerbatimDocx = existing.LinkVerbatimDocx
+                });
+
+                var retryStaged = new PendingTranscriptionCacheItem
+                {
+                    SourceReferenceId = sourceReferenceId,
+                    TranscriptionId = existing.Id,
+                    Title = existing.Title,
+                    Description = existing.Description,
+                    IsPublic = existing.IsPublic,
+                    PublishedToWebCast = existing.PublishedToWebCast,
+                    DateOfTranscription = existing.DateOfTranscription,
+                    EventDate = existing.EventDate,
+                    MediaFile = input.File.FileName,
+                    Transcript = existing.Transcript,
+                    Language = language,
+                    InputFormat = NormalizeExtension(input.InputFormat, input.File.FileName),
+                    InputSource = input.InputSource,
+                    Status = "Queued",
+                    DocumentExtension = existing.DocumentExtension,
+                    LinkJson = existing.LinkJson,
+                    LinkSrt = existing.LinkSrt,
+                    LinkHtml = existing.LinkHtml,
+                    LinkTxt = existing.LinkTxt,
+                    LinkDocx = existing.LinkDocx,
+                    LinkVerbatimDocx = existing.LinkVerbatimDocx,
+                    LastUpdatedUtc = DateTime.UtcNow
+                };
+
+                await SetPendingTranscriptionAsync(retryStaged);
+
+                var retryFilePath = await SaveQueuedSubmissionFileAsync(input.File, sourceReferenceId, input.InputFormat);
+
+                await _backgroundJobManager.EnqueueAsync(new SubmitToWipoBackgroundJobArgs
+                {
+                    TranscriptionId = existing.Id,
+                    SourceReferenceId = sourceReferenceId,
+                    Language = language,
+                    InputFormat = NormalizeExtension(input.InputFormat, input.File.FileName),
+                    FilePath = retryFilePath,
+                    FileName = input.File.FileName,
+                    FileContentType = input.File.ContentType
+                });
+
+                await EnqueueWipoPollerIfNeededAsync(sourceReferenceId, language);
+
+                return Accepted(new
+                {
+                    message = "Failed transcription submission was re-queued.",
+                    transcriptionId = existing.Id,
+                    sourceReferenceId,
+                    status = "Queued",
+                    statusUrl = $"/api/workflow/transcription/submission-status?sourceReferenceId={Uri.EscapeDataString(sourceReferenceId)}",
+                    upstreamStatusUrl = $"/api/workflow/transcription/transcription-status?sourceReferenceId={Uri.EscapeDataString(sourceReferenceId)}&language={Uri.EscapeDataString(language)}"
+                });
+            }
+
             await SetPendingTranscriptionAsync(new PendingTranscriptionCacheItem
             {
                 SourceReferenceId = sourceReferenceId,

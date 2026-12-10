@@ -1950,7 +1950,13 @@
         "Transcription:GenerateSummary": "Generate Summary",
         "Transcription:ReportPromptLabel": "Report Prompt",
          "Transcription:ReportPromptPlaceholder": "Enter report prompt",
-          "Transcription:FilesAttached": "Files Attached"
+        "Transcription:FilesAttached": "Files Attached",
+        "Transcription:TranslateFailed": "Translation failed",
+        "TranscriptionSearchPlaceholder": "Search by title, language, or status...",
+        "Transcription:TranslationUnavailable": "Translation is currently unavailable. Please try again later.",
+        "Transcription:AttachFilesForCopilotPrompt": "Attach files for Copilot",
+        "Transcription:GenerateReport`": "Generate Report",
+    "Transcription:"
 
     }
 }

@@ -23,6 +23,7 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
   private readonly submissionStatusUrl = `${environment.apis.default.url}/api/workflow/transcription/submission-status`;
   private readonly transcriptionStatusUrl = `${environment.apis.default.url}/api/workflow/transcription/transcription-status`;
   private pollHandle: ReturnType<typeof setInterval> | null = null;
+  private readonly pollIntervalMs = 10000;
   pollInFlight = false;
   private routeSubscription?: Subscription;
 
@@ -37,13 +38,26 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.routeSubscription = this.route.paramMap.subscribe(params => {
       this.sourceReferenceId = (params.get('sourceReferenceId') || this.route.snapshot.queryParamMap.get('sourceReferenceId') || '').trim();
+      this.status = 'Queued';
+      this.progress = 5;
+      this.error = null;
+      this.lastUpdatedUtc = null;
+      this.transcription = null;
+
       if (!this.sourceReferenceId) {
+        this.stopPolling();
         this.loading = false;
         this.error = this.t('Administration::Transcription:SourceReferenceRequired', 'A transcription reference is required.');
         return;
       }
 
-      void this.refreshStatusOnly();
+      // On initial load, only hydrate record details and start upstream polling.
+      // submission-status is intentionally reserved for manual refresh clicks.
+      this.loading = true;
+      void this.loadRecord().finally(() => {
+        this.loading = false;
+      });
+
       this.startPolling();
     });
   }
@@ -75,29 +89,20 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     if (!this.sourceReferenceId || this.pollInFlight) return;
 
     this.pollInFlight = true;
+    this.loading = true;
     this.error = null;
 
     try {
-      // Manual refresh reconciles the DB record with upstream links/status.
       await this.loadRecord();
-      await this.loadUpstreamStatus();
+
+      // Exactly one submission-status call per user refresh click.
       await this.loadSubmissionStatus();
+
+      if (this.isCompletedStatus(this.status, this.progress)) {
+        this.progress = 100;
+      }
     } finally {
-      this.pollInFlight = false;
-    }
-  }
-
-  private async refreshStatusOnly(): Promise<void> {
-    if (!this.sourceReferenceId || this.pollInFlight) return;
-
-    this.pollInFlight = true;
-    this.error = null;
-
-    try {
-      // Polling should reflect WIPO/submission status only; no record reconciliation call here.
-      await this.loadUpstreamStatus();
-      await this.loadSubmissionStatus();
-    } finally {
+      this.loading = false;
       this.pollInFlight = false;
     }
   }
@@ -126,7 +131,7 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async loadSubmissionStatus(): Promise<void> {
+  private async loadSubmissionStatus(): Promise<string | null> {
     try {
       const payload = await firstValueFrom(this.http.get<any>(
         `${this.submissionStatusUrl}?sourceReferenceId=${encodeURIComponent(this.sourceReferenceId)}`,
@@ -135,22 +140,22 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
       this.status = String(payload?.status || payload?.stage || 'Queued');
       this.lastUpdatedUtc = payload?.lastUpdatedUtc || this.lastUpdatedUtc;
       this.progress = this.mapSubmissionProgress(this.status);
-      this.loading = false;
 
       if (payload?.language && this.transcription && !this.transcription.language) {
         this.transcription.language = payload.language;
       }
+
+      return this.status;
     } catch (error: any) {
       const statusCode = error?.status;
       if (statusCode === 404) {
         this.status = 'Queued';
         this.progress = Math.max(this.progress, 5);
-        this.loading = false;
-        return;
+        return this.status;
       }
 
       this.error = this.t('Administration::Transcription:StatusPollError', 'Unable to refresh transcription status.');
-      this.loading = false;
+      return null;
     }
   }
 
@@ -180,15 +185,46 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
 
       if (this.isCompletedStatus(this.status, this.progress)) {
         this.progress = 100;
-        this.stopPolling();
       }
 
       if (this.isFailureStatus(this.status)) {
-        this.stopPolling();
+        return;
       }
 
     } catch {
       // Keep the submission status visible when upstream status is temporarily unavailable.
+    }
+  }
+
+  private startPolling(): void {
+    this.stopPolling();
+
+    const pollUpstream = async () => {
+      if (!this.sourceReferenceId || this.pollInFlight || !this.isActive) {
+        if (!this.isActive) {
+          this.stopPolling();
+        }
+        return;
+      }
+
+      this.pollInFlight = true;
+      try {
+        await this.loadUpstreamStatus();
+      } finally {
+        this.pollInFlight = false;
+      }
+    };
+
+    void pollUpstream();
+    this.pollHandle = setInterval(() => {
+      void pollUpstream();
+    }, this.pollIntervalMs);
+  }
+
+  private stopPolling(): void {
+    if (this.pollHandle) {
+      clearInterval(this.pollHandle);
+      this.pollHandle = null;
     }
   }
 
@@ -206,24 +242,6 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     }
 
     return [];
-  }
-
-  private startPolling(): void {
-    this.stopPolling();
-    this.pollHandle = setInterval(() => {
-      if (this.isActive) {
-        void this.refreshStatusOnly();
-      } else {
-        this.stopPolling();
-      }
-    }, 10000);
-  }
-
-  private stopPolling(): void {
-    if (this.pollHandle) {
-      clearInterval(this.pollHandle);
-      this.pollHandle = null;
-    }
   }
 
   private mapSubmissionProgress(status: string): number {
