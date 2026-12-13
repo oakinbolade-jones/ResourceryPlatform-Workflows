@@ -267,26 +267,57 @@
         </div>
 
         <div *ngIf="activeBottomTab === 'reporting'">
-          <div class="row g-3">
-            <div class="col-12 col-xl-8">
-              <label class="form-label fw-semibold mb-2">{{ 'Administration::Transcription:ReportGeneration' | abpLocalization }}</label>
-              <div class="report-editor form-control border border-success rounded-0" contenteditable="true" [innerHTML]="reportEditorHtml" (input)="onReportEditorInput($event)"></div>
+          <div class="row g-3 align-items-stretch">
+            <div class="col-12 col-xl-8 d-flex flex-column">
+              <label class="form-label fw-semibold mb-2">Report output</label>
+              <div class="report-editor form-control border border-success rounded-0 flex-grow-1" contenteditable="true" [innerHTML]="reportEditorHtml" (input)="onReportEditorInput($event)"></div>
             </div>
 
-            <div class="col-12 col-xl-4">
-              <label class="form-label fw-semibold mb-2">{{ 'Administration::Transcription:ReportPromptLabel' | abpLocalization }}</label>
-              <textarea
-                class="form-control border border-success rounded-0 report-prompt-input"
-                [(ngModel)]="reportPrompt"
-                [placeholder]="'Administration::Transcription:ReportPromptPlaceholder' | abpLocalization"
-              ></textarea>
+            <div class="col-12 col-xl-4 d-flex flex-column">
+              <label class="form-label fw-semibold mb-2">Report title</label>
+              <input type="text" class="form-control border border-success rounded-0 mb-3" [(ngModel)]="reportTitle" />
 
-              <label class="form-label fw-semibold mb-2 mt-3">{{ 'Administration::Transcription:AttachFilesForCopilotPrompt' | abpLocalization }}</label>
-              <input #reportFileInput type="file" class="d-none" multiple (change)="onReportFilesSelected($event)" />
+              <div class="row g-2 mb-3">
+                <div class="col-12 col-sm-6">
+                  <label class="form-label fw-semibold mb-1">Report type</label>
+                  <select class="form-select border border-success rounded-0" [(ngModel)]="reportType">
+                    <option>Meeting Report</option>
+                    <option>Meeting Minutes</option>
+                    <option>Executive Brief</option>
+                    <option>Technical Report</option>
+                    <option>Policy Report</option>
+                    <option>Custom Report</option>
+                  </select>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <label class="form-label fw-semibold mb-1">Detail level</label>
+                  <select class="form-select border border-success rounded-0" [(ngModel)]="reportDetailLevel">
+                    <option>Executive</option>
+                    <option>Detailed</option>
+                    <option>Comprehensive</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="form-label fw-semibold mb-1">Report language</label>
+              <select class="form-select border border-success rounded-0 mb-3" [(ngModel)]="reportLanguage">
+                <option *ngFor="let option of summaryLanguageOptions" [ngValue]="option.code || null">{{ option.labelKey | abpLocalization }}</option>
+              </select>
+
+              <label class="form-label fw-semibold mb-1">Prompt / instructions</label>
+              <textarea
+                class="form-control border border-success rounded-0 mb-3 report-prompt-input"
+                [(ngModel)]="reportPrompt"
+                maxlength="12000"
+                placeholder="Add specific instructions, sections, tone, or facts to emphasize in the report..."></textarea>
+
+              <label class="form-label fw-semibold mb-2">{{ 'Administration::Transcription:AttachFilesForCopilotPrompt' | abpLocalization }}</label>
+              <input #reportFileInput type="file" class="d-none" multiple accept=".pdf,.docx,.txt,.md,.csv" (change)="onReportFilesSelected($event)" />
               <button type="button" class="btn btn-outline-success rounded-5 w-100 d-inline-flex align-items-center justify-content-center gap-2" (click)="reportFileInput.click()">
                 <span class="add-file-plus-badge" aria-hidden="true">+</span>
                 <span>{{ 'Administration::Transcription:AddFiles' | abpLocalization }}</span>
               </button>
+              <div class="small text-muted mt-2">Add agendas, prior meeting reports, minutes, templates, or policy documents. Supported: PDF, DOCX, TXT, Markdown, CSV.</div>
               <div class="small text-muted mt-2" *ngIf="reportAttachments.length > 0">
                 {{ reportAttachments.length }} {{ 'Administration::Transcription:FilesAttached' | abpLocalization }}
               </div>

@@ -8,7 +8,7 @@ import { TranscribeComponent } from './transcribe.component';
 import { ViewTranscriptionComponent } from './view-transcription/view-transcription.component';
 import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
 import { TranscriptionDistributionComponent } from './transcription-distribution/transcription-distribution.component';
-import { TranscriptionRoundOffComponent } from './transcription-roundoff/transcription-roundoff.component';
+import { TranscriptionRoundUpComponent } from './transcription-roundup/transcription-roundup.component';
 
 const routes: Routes = [
   {
@@ -79,12 +79,12 @@ const routes: Routes = [
     },
   },
   {
-    path: 'round-off',
-    component: TranscriptionRoundOffComponent,
+    path: 'round-up',
+    component: TranscriptionRoundUpComponent,
     canActivate: [authGuard, permissionGuard],
     data: {
       layout: eLayoutType.application,
-      title: 'Administration::Transcription:RoundOffPageTitle',
+      title: 'Administration::Transcription:RoundUpPageTitle',
     },
   },
 ];

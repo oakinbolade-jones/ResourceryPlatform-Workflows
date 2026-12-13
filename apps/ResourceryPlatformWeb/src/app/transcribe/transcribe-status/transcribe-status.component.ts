@@ -51,10 +51,12 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // On initial load, only hydrate record details and start upstream polling.
-      // submission-status is intentionally reserved for manual refresh clicks.
+      // On initial load, hydrate record details and pull submission status once.
       this.loading = true;
-      void this.loadRecord().finally(() => {
+      void Promise.all([
+        this.loadRecord(),
+        this.loadSubmissionStatus(),
+      ]).finally(() => {
         this.loading = false;
       });
 
@@ -68,8 +70,11 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
   }
 
   get isActive(): boolean {
-    const normalized = this.status.trim().toLowerCase();
-    return !['finished', 'done', 'completed', 'success', 'successful', 'succeeded', 'failed', 'submissionfailed', 'error'].includes(normalized);
+    return !this.isFailureStatus(this.status) && this.progress < 100;
+  }
+
+  get canViewTranscription(): boolean {
+    return !!this.transcription?.id && this.progress >= 100 && !this.isFailureStatus(this.status);
   }
 
   get statusClass(): string {
@@ -93,10 +98,11 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
     this.error = null;
 
     try {
-      await this.loadRecord();
-
       // Exactly one submission-status call per user refresh click.
       await this.loadSubmissionStatus();
+
+      // Rehydrate from SQL after submission-status so newly backfilled fields are reflected.
+      await this.loadRecord();
 
       if (this.isCompletedStatus(this.status, this.progress)) {
         this.progress = 100;
@@ -139,7 +145,12 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
 
       this.status = String(payload?.status || payload?.stage || 'Queued');
       this.lastUpdatedUtc = payload?.lastUpdatedUtc || this.lastUpdatedUtc;
-      this.progress = this.mapSubmissionProgress(this.status);
+      const responsePercent = Number(payload?.percentage ?? payload?.percent ?? payload?.progress);
+      if (Number.isFinite(responsePercent) && responsePercent >= 0) {
+        this.progress = Math.max(0, Math.min(100, responsePercent));
+      } else {
+        this.progress = this.mapSubmissionProgress(this.status);
+      }
 
       if (payload?.language && this.transcription && !this.transcription.language) {
         this.transcription.language = payload.language;
@@ -199,7 +210,7 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
   private startPolling(): void {
     this.stopPolling();
 
-    const pollUpstream = async () => {
+    const pollStatus = async () => {
       if (!this.sourceReferenceId || this.pollInFlight || !this.isActive) {
         if (!this.isActive) {
           this.stopPolling();
@@ -209,15 +220,19 @@ export class TranscribeStatusComponent implements OnInit, OnDestroy {
 
       this.pollInFlight = true;
       try {
-        await this.loadUpstreamStatus();
+        // Keep progress driven by submission-status percentage when available.
+        const submissionStatus = await this.loadSubmissionStatus();
+        if (submissionStatus === null) {
+          await this.loadUpstreamStatus();
+        }
       } finally {
         this.pollInFlight = false;
       }
     };
 
-    void pollUpstream();
+    void pollStatus();
     this.pollHandle = setInterval(() => {
-      void pollUpstream();
+      void pollStatus();
     }, this.pollIntervalMs);
   }
 

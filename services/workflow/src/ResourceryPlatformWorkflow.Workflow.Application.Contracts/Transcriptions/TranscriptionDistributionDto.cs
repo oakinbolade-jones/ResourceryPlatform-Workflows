@@ -33,7 +33,7 @@ public class PreviewShareTranscriptionDto
     public Guid TranscriptionId { get; set; }
 }
 
-public class RoundOffTranscriptionDto
+public class RoundUpTranscriptionDto
 {
     public Guid TranscriptionId { get; set; }
     public Guid[] DistributionIds { get; set; } = Array.Empty<Guid>();

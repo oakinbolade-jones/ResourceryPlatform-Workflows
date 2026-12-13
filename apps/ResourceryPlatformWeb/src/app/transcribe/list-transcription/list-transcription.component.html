@@ -22,12 +22,12 @@
         {{ 'Administration::Transcription:NewLabel' | abpLocalization }}
       </a>
 
-      <a class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe/distribution">
+      <a *ngIf="canAccessDistributionList" class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe/distribution">
         <i class="fa fa-share-alt me-2" aria-hidden="true"></i>
         {{ 'Administration::Transcription:DistributionListLabel' | abpLocalization }}
       </a>
 
-      <a class="btn btn-success rounded-5 px-4" routerLink="/transcribe/round-off">
+      <a class="btn btn-success rounded-5 px-4" routerLink="/transcribe/round-up">
         <i class="fa fa-envelope me-2" aria-hidden="true"></i>
         Round-Up
       </a>
@@ -85,7 +85,11 @@
     {{ 'Administration::Transcription:NoMatchLabel' | abpLocalization }}
   </div>
 
-  <div *ngIf="!loading && !error && filteredTranscriptions.length > 0" class="table-shell border-none rounded-0">
+  <div *ngIf="!loading && !error && filteredTranscriptions.length > 0" class="table-shell border-none rounded-0"
+    [attr.aria-busy]="tableLoading">
+    <div *ngIf="tableLoading" class="progress rounded-0" style="height: 0.35rem" role="progressbar" aria-label="Loading transcriptions">
+      <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+    </div>
     <table class="table table-hover align-middle mb-0 transcription-table">
       <thead>
         <tr>
@@ -158,6 +162,13 @@
         </tr>
       </tbody>
     </table>
+    <div *ngIf="tableLoading" class="table-loading-bottom d-flex align-items-center gap-2 px-3 py-2"
+      role="status" aria-live="polite">
+      <div class="progress flex-grow-1 rounded-0" style="height: 0.45rem" aria-hidden="true">
+        <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+      </div>
+      <span class="small fw-semibold text-success text-nowrap">Loading transcriptions...</span>
+    </div>
   </div>
 
   <div *ngIf="!loading && !error && filteredTranscriptions.length > 0"
@@ -168,11 +179,11 @@
         {{ 'Administration::Transcription:RowsPerPageLabel' | abpLocalization }}
       </label>
       <select id="pageSize" class="form-select form-select-sm border-success rounded-0"
-        [value]="pageSize"
+        [(ngModel)]="pageSize"
         [attr.aria-describedby]="'rowsPerPageHint'"
         [title]="'Administration::Transcription:RowsPerPageHint' | abpLocalization"
-        (change)="onPageSizeChange(($any($event.target).value ?? '').toString())">
-        <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
+        (ngModelChange)="onPageSizeChange($event)">
+        <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
       </select>
       <span id="rowsPerPageHint" class="visually-hidden">
         {{ 'Administration::Transcription:RowsPerPageHint' | abpLocalization }}
@@ -281,8 +292,8 @@
     </div>
 
     <div class="d-flex justify-content-end mb-3">
-      <button type="button" class="btn btn-outline-success rounded-5 px-3 me-2" (click)="previewRoundOff()" [disabled]="previewLoading || !sharingTranscription">
-        {{ previewLoading ? 'Loading preview...' : 'Preview Round Off' }}
+      <button type="button" class="btn btn-outline-success rounded-5 px-3 me-2" (click)="previewRoundUp()" [disabled]="previewLoading || !sharingTranscription">
+        {{ previewLoading ? 'Loading preview...' : 'Preview Round-Up' }}
       </button>
     </div>
   </div>

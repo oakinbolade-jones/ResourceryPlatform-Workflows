@@ -88,7 +88,7 @@
         {{ 'Administration::Transcription:RefreshStatusLabel' | abpLocalization }}
       </button>
       <button type="button" class="btn btn-success rounded-1"
-        [disabled]="!transcription?.id"
+        [disabled]="!canViewTranscription"
         (click)="goToCompletedRecord()">
         {{ 'Administration::Transcription:ViewTranscriptionLabel' | abpLocalization }}
       </button>

@@ -4,11 +4,11 @@ import { TranscriptionDistributionService } from '../../proxy/workflow/transcrip
 import { environment } from '../../../environments/environment';
 
 @Component({
-  selector: 'app-transcription-roundoff',
-  templateUrl: './transcription-roundoff.component.html',
-  styleUrls: ['./transcription-roundoff.component.scss'],
+  selector: 'app-transcription-roundup',
+  templateUrl: './transcription-roundup.component.html',
+  styleUrls: ['./transcription-roundup.component.scss'],
 })
-export class TranscriptionRoundOffComponent implements OnInit {
+export class TranscriptionRoundUpComponent implements OnInit {
   previewHtml: string | null = null;
   previewLoading = false;
   sending = false;
@@ -30,7 +30,7 @@ export class TranscriptionRoundOffComponent implements OnInit {
     this.success = null;
     this.http
       .post(
-        `${environment.apis.default.url}/api/workflow/transcription-distribution/round-off/preview`,
+        `${environment.apis.default.url}/api/workflow/transcription-distribution/round-up/preview`,
         {},
         { responseType: 'text' }
       )
@@ -46,8 +46,8 @@ export class TranscriptionRoundOffComponent implements OnInit {
             response?.error;
           this.error =
             typeof serverError === 'string'
-              ? `Unable to preview the Round Off template. ${serverError}`
-              : `Unable to preview the Round Off template. HTTP ${
+              ? `Unable to preview the Round Up template. ${serverError}`
+              : `Unable to preview the Round Up template. HTTP ${
                   response?.status || 'unknown'
                 }.`;
           this.previewLoading = false;
@@ -55,14 +55,14 @@ export class TranscriptionRoundOffComponent implements OnInit {
       });
   }
 
-  sendRoundOff(): void {
+  sendRoundUp(): void {
     this.sending = true;
     this.error = null;
     this.success = null;
-    this.distributionService.sendRoundOff().subscribe({
+    this.distributionService.sendRoundUp().subscribe({
       next: () => {
         this.sending = false;
-        this.success = 'Round Off mail sent successfully.';
+        this.success = 'Round-Up mail sent successfully.';
       },
       error: (response: any) => {
         const serverError =
@@ -71,8 +71,8 @@ export class TranscriptionRoundOffComponent implements OnInit {
           response?.error;
         this.error =
           typeof serverError === 'string'
-            ? `Unable to send the Round Off mail. ${serverError}`
-            : `Unable to send the Round Off mail. HTTP ${
+            ? `Unable to send the Round-Up mail. ${serverError}`
+            : `Unable to send the Round-Up mail. HTTP ${
                 response?.status || 'unknown'
               }.`;
         this.sending = false;

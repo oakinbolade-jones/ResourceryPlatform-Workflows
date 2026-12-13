@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Extensions.Configuration;
+using ResourceryPlatformWorkflow.Workflow.Summarization;
 
 namespace ResourceryPlatformWorkflow.Workflow.Translations;
 
@@ -29,12 +30,33 @@ internal static class AzureEnvironmentOptions
         }
 
         var environmentValue = Environment.GetEnvironmentVariable(environmentName);
-        if (sectionName.Equals(AzureTranslatorOptions.SectionName, StringComparison.OrdinalIgnoreCase) &&
-            propertyName.Equals(nameof(AzureTranslatorOptions.Key), StringComparison.OrdinalIgnoreCase))
+        if (sectionName.Equals(AzureOpenAIReportOptions.SectionName, StringComparison.OrdinalIgnoreCase) &&
+            propertyName.Equals(nameof(AzureOpenAIReportOptions.Key), StringComparison.OrdinalIgnoreCase))
         {
             environmentValue = FirstNonEmpty(
+                Environment.GetEnvironmentVariable("AZURE__OPENAI__REPORT__KEY"),
+                Environment.GetEnvironmentVariable("AZURE__OPENAI__REPORT__KEY1"),
+                Environment.GetEnvironmentVariable("AZURE__OPENAI__REPORT__KEY2"),
+                configuration[$"{sectionName}:Key"],
+                configuration[$"{sectionName}:Key1"],
+                configuration[$"{sectionName}:Key2"]
+            );
+        }
+        else if (sectionName.Equals(AzureTranslatorOptions.SectionName, StringComparison.OrdinalIgnoreCase) &&
+                 propertyName.Equals(nameof(AzureTranslatorOptions.Key), StringComparison.OrdinalIgnoreCase))
+        {
+            environmentValue = FirstNonEmpty(
+                Environment.GetEnvironmentVariable("AZURE__TRANSLATOR__KEY"),
                 Environment.GetEnvironmentVariable("AZURE__TRANSLATOR__KEY1"),
-                Environment.GetEnvironmentVariable("AZURE__TRANSLATOR__KEY2")
+                Environment.GetEnvironmentVariable("AZURE__TRANSLATOR__KEY2"),
+                Environment.GetEnvironmentVariable("AZURETRANSLATOR_KEY"),
+                Environment.GetEnvironmentVariable("Azure__Translator__Key"),
+                configuration[$"{sectionName}:Key"],
+                configuration[$"{sectionName}:Key1"],
+                configuration[$"{sectionName}:Key2"],
+                configuration[$"{GetLegacySectionName(sectionName)}:Key"],
+                configuration[$"{GetLegacySectionName(sectionName)}:Key1"],
+                configuration[$"{GetLegacySectionName(sectionName)}:Key2"]
             );
         }
         else if (sectionName.Equals(AzureLanguageServiceOptions.SectionName, StringComparison.OrdinalIgnoreCase) &&
@@ -88,7 +110,7 @@ internal static class AzureEnvironmentOptions
     {
         foreach (var value in values)
         {
-            if (!string.IsNullOrWhiteSpace(value))
+            if (!IsPlaceholder(value))
             {
                 return value;
             }

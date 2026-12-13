@@ -20,6 +20,8 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
     private readonly IConfiguration _configuration;
     private readonly ILogger<TranscriptionMailService> _logger;
 
+    private sealed record MailingCallResult(bool IsSuccess, string ResponseBody, string RequestUrl, int StatusCode, string Error);
+
     public TranscriptionMailService(IConfiguration configuration, ILogger<TranscriptionMailService> logger)
     {
         _configuration = configuration;
@@ -60,7 +62,7 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         await SendMailAsync(emails, transcription, docxPath, pdfPath);
     }
 
-    public async Task SendRoundOffAsync(IReadOnlyCollection<TranscriptionDistribution> recipients)
+    public async Task SendRoundUpAsync(IReadOnlyCollection<TranscriptionDistribution> recipients)
     {
         var emails = recipients
             .Where(x => x.ReceivesCompletionNotification && !string.IsNullOrWhiteSpace(x.Email))
@@ -71,13 +73,11 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         if (emails.Length == 0)
             throw new Volo.Abp.UserFriendlyException("No valid email address was found for the distribution group.");
 
-        await SendRoundOffMailAsync(emails);
+        await SendRoundUpMailAsync(emails);
     }
 
     private async Task SendMailAsync(string[] emails, Transcription transcription, params string[] attachments)
     {
-        var baseUrl = GetMailingBaseUrl();
-
         var attachmentDtos = new List<object>();
         foreach (var attachmentPath in attachments)
         {
@@ -115,13 +115,13 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _logger.LogWarning(ex, "Unable to download the Round Off footer image. Url={Url}", footerImageUrl);
+            _logger.LogWarning(ex, "Unable to download the Round-Up footer image. Url={Url}", footerImageUrl);
         }
 
         var payload = new
         {
             recipients = emails,
-            templateName = "TranscriptionRoundOff",
+            templateName = "TranscriptionRoundUp",
             subject = $"Transcription completed: {transcription.Title}",
             model = new Dictionary<string, string>
             {
@@ -139,25 +139,31 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         };
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        var response = await client.PostAsJsonAsync(baseUrl + "/api/mailing/mail/send", payload);
-        if (!response.IsSuccessStatusCode)
+        var result = await PostToMailingWithFallbackAsync(client, "/api/mailing/mail/send", payload);
+        if (!result.IsSuccess)
         {
-            var body = await response.Content.ReadAsStringAsync();
-            _logger.LogError("Failed to send transcription completion mail. Status={Status}, Body={Body}", (int)response.StatusCode, body);
-            throw new Volo.Abp.UserFriendlyException("Unable to send transcription mail.");
+            var remoteMessage = ExtractRemoteErrorMessage(result.ResponseBody);
+            _logger.LogError(
+                "Failed to send transcription completion mail. Url={Url}, Status={Status}, Body={Body}, Error={Error}",
+                result.RequestUrl,
+                result.StatusCode,
+                result.ResponseBody,
+                result.Error);
+            throw new Volo.Abp.UserFriendlyException(
+                string.IsNullOrWhiteSpace(remoteMessage)
+                    ? "Unable to send transcription mail."
+                    : remoteMessage);
         }
     }
 
-    private async Task SendRoundOffMailAsync(string[] emails)
+    private async Task SendRoundUpMailAsync(string[] emails)
     {
-        var baseUrl = GetMailingBaseUrl();
-
         var footerImageUrl = GetFooterImageUrl();
 
         var payload = new
         {
             recipients = emails,
-            templateName = "TranscriptionRoundOff",
+            templateName = "TranscriptionRoundUp",
             subject = "Programme Round-Up",
             model = new Dictionary<string, string>
             {
@@ -170,42 +176,56 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         };
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        var response = await client.PostAsJsonAsync(baseUrl + "/api/mailing/mail/send", payload);
-        if (!response.IsSuccessStatusCode)
+        var result = await PostToMailingWithFallbackAsync(client, "/api/mailing/mail/send", payload);
+        if (!result.IsSuccess)
         {
-            var body = await response.Content.ReadAsStringAsync();
-            _logger.LogError("Failed to send Round Off mail. Status={Status}, Body={Body}", (int)response.StatusCode, body);
-            throw new Volo.Abp.UserFriendlyException("Unable to send Round Off mail.");
+            var remoteMessage = ExtractRemoteErrorMessage(result.ResponseBody);
+            _logger.LogError(
+                "Failed to send Round-Up mail. Url={Url}, Status={Status}, Body={Body}, Error={Error}",
+                result.RequestUrl,
+                result.StatusCode,
+                result.ResponseBody,
+                result.Error);
+            throw new Volo.Abp.UserFriendlyException(
+                string.IsNullOrWhiteSpace(remoteMessage)
+                    ? "Unable to send Round-Up mail."
+                    : remoteMessage);
         }
     }
 
-    public async Task<string> PreviewRoundOffAsync(Transcription transcription)
+    public async Task<string> PreviewRoundUpAsync(Transcription transcription)
     {
-        var baseUrl = GetMailingBaseUrl();
         var footerImageUrl = GetFooterImageUrl();
-        var payload = CreateRoundOffPayload(emails: Array.Empty<string>(), transcription, footerImageUrl);
+        var payload = CreateRoundUpPayload(emails: Array.Empty<string>(), transcription, footerImageUrl);
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        var response = await client.PostAsJsonAsync(baseUrl + "/api/mailing/mail/preview", payload);
-        if (!response.IsSuccessStatusCode)
+        var result = await PostToMailingWithFallbackAsync(client, "/api/mailing/mail/preview", payload);
+        if (!result.IsSuccess)
         {
-            var body = await response.Content.ReadAsStringAsync();
-            _logger.LogError("Failed to preview Round Off mail. Status={Status}, Body={Body}", (int)response.StatusCode, body);
-            throw new Volo.Abp.UserFriendlyException("Unable to preview Round Off mail.");
+            var remoteMessage = ExtractRemoteErrorMessage(result.ResponseBody);
+            _logger.LogError(
+                "Failed to preview Round-Up mail. Url={Url}, Status={Status}, Body={Body}, Error={Error}",
+                result.RequestUrl,
+                result.StatusCode,
+                result.ResponseBody,
+                result.Error);
+            throw new Volo.Abp.UserFriendlyException(
+                string.IsNullOrWhiteSpace(remoteMessage)
+                    ? "Unable to preview Round-Up mail."
+                    : remoteMessage);
         }
 
-        var html = await response.Content.ReadAsStringAsync();
+        var html = result.ResponseBody;
         return html.Replace("cid:smartserve-footer", footerImageUrl);
     }
 
-    public async Task<string> PreviewRoundOffTemplateAsync()
+    public async Task<string> PreviewRoundUpTemplateAsync()
     {
-        var baseUrl = GetMailingBaseUrl();
         var footerImageUrl = GetFooterImageUrl();
         var payload = new
         {
             recipients = Array.Empty<string>(),
-            templateName = "TranscriptionRoundOff",
+            templateName = "TranscriptionRoundUp",
             subject = "Programme Round-Up",
             model = new Dictionary<string, string>
             {
@@ -218,19 +238,27 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
         };
 
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        var response = await client.PostAsJsonAsync(baseUrl + "/api/mailing/mail/preview", payload);
-        if (!response.IsSuccessStatusCode)
+        var result = await PostToMailingWithFallbackAsync(client, "/api/mailing/mail/preview", payload);
+        if (!result.IsSuccess)
         {
-            var body = await response.Content.ReadAsStringAsync();
-            _logger.LogError("Failed to preview Round Off template. Status={Status}, Body={Body}", (int)response.StatusCode, body);
-            throw new Volo.Abp.UserFriendlyException("Unable to preview Round Off template.");
+            var remoteMessage = ExtractRemoteErrorMessage(result.ResponseBody);
+            _logger.LogError(
+                "Failed to preview Round-Up template. Url={Url}, Status={Status}, Body={Body}, Error={Error}",
+                result.RequestUrl,
+                result.StatusCode,
+                result.ResponseBody,
+                result.Error);
+            throw new Volo.Abp.UserFriendlyException(
+                string.IsNullOrWhiteSpace(remoteMessage)
+                    ? $"Unable to preview Round-Up template. Last endpoint: {result.RequestUrl}"
+                    : remoteMessage);
         }
 
-        var html = await response.Content.ReadAsStringAsync();
+        var html = result.ResponseBody;
         return html.Replace("cid:smartserve-footer", footerImageUrl);
     }
 
-    public async Task RoundOffAsync(Transcription transcription, IReadOnlyCollection<TranscriptionDistribution> recipients)
+    public async Task RoundUpAsync(Transcription transcription, IReadOnlyCollection<TranscriptionDistribution> recipients)
     {
         var emails = recipients
             .Where(x => !string.IsNullOrWhiteSpace(x.Email))
@@ -242,53 +270,145 @@ public class TranscriptionMailService : ITranscriptionMailService, ITransientDep
             throw new Volo.Abp.UserFriendlyException("No valid email address was found for the selected recipients.");
 
         var footerImageUrl = GetFooterImageUrl();
-        await SendRoundOffPayloadAsync(emails, CreateRoundOffPayload(emails, transcription, footerImageUrl));
+        await SendRoundUpPayloadAsync(emails, CreateRoundUpPayload(emails, transcription, footerImageUrl));
     }
 
-    private async Task SendRoundOffPayloadAsync(string[] emails, object payload)
+    private async Task SendRoundUpPayloadAsync(string[] emails, object payload)
     {
-        var baseUrl = GetMailingBaseUrl();
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        var response = await client.PostAsJsonAsync(baseUrl + "/api/mailing/mail/send", payload);
-        if (!response.IsSuccessStatusCode)
+        var result = await PostToMailingWithFallbackAsync(client, "/api/mailing/mail/send", payload);
+        if (!result.IsSuccess)
         {
-            var body = await response.Content.ReadAsStringAsync();
-            _logger.LogError("Failed to send transcription Round Off mail. Status={Status}, Body={Body}", (int)response.StatusCode, body);
-            throw new Volo.Abp.UserFriendlyException("Unable to send Round Off mail.");
+            var remoteMessage = ExtractRemoteErrorMessage(result.ResponseBody);
+            _logger.LogError(
+                "Failed to send transcription Round-Up mail. Url={Url}, Status={Status}, Body={Body}, Error={Error}",
+                result.RequestUrl,
+                result.StatusCode,
+                result.ResponseBody,
+                result.Error);
+            throw new Volo.Abp.UserFriendlyException(
+                string.IsNullOrWhiteSpace(remoteMessage)
+                    ? "Unable to send Round-Up mail."
+                    : remoteMessage);
         }
     }
 
-    private string GetMailingBaseUrl()
+    private static string ExtractRemoteErrorMessage(string responseBody)
+    {
+        if (string.IsNullOrWhiteSpace(responseBody))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(responseBody);
+            if (doc.RootElement.TryGetProperty("error", out var errorElement))
+            {
+                if (errorElement.ValueKind == JsonValueKind.Object &&
+                    errorElement.TryGetProperty("message", out var messageElement) &&
+                    messageElement.ValueKind == JsonValueKind.String)
+                {
+                    return messageElement.GetString() ?? string.Empty;
+                }
+
+                if (errorElement.ValueKind == JsonValueKind.String)
+                {
+                    return errorElement.GetString() ?? string.Empty;
+                }
+            }
+
+            if (doc.RootElement.TryGetProperty("message", out var rootMessageElement) &&
+                rootMessageElement.ValueKind == JsonValueKind.String)
+            {
+                return rootMessageElement.GetString() ?? string.Empty;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return string.Empty;
+    }
+
+    private string[] GetMailingBaseUrls()
     {
         var candidates = new[]
         {
             _configuration["Services:Mailing:BaseUrl"],
-            _configuration["RemoteServices:Mailing:BaseUrl"],
             _configuration["RemoteServices:MailingService:BaseUrl"],
-            "http://api.smartserve.ecowas.int",
+            _configuration["RemoteServices:Mailing:BaseUrl"],
             _configuration["RemoteServices:Default:BaseUrl"],
-            "http://localhost:7005"
+            "https://localhost:7005",
+            "http://localhost:7005",
+            "http://api.smartserve.ecowas.int"
         };
 
-        foreach (var candidate in candidates)
+        return candidates
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x!.TrimEnd('/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private async Task<MailingCallResult> PostToMailingWithFallbackAsync(HttpClient client, string route, object payload)
+    {
+        var hasFailure = false;
+        var lastFailure = new MailingCallResult(false, string.Empty, string.Empty, 0, string.Empty);
+
+        foreach (var baseUrl in GetMailingBaseUrls())
         {
-            if (!string.IsNullOrWhiteSpace(candidate))
+            var requestUrl = baseUrl + route;
+            try
             {
-                return candidate.TrimEnd('/');
+                using var response = await client.PostAsJsonAsync(requestUrl, payload);
+                var responseBody = await response.Content.ReadAsStringAsync();
+                if (response.IsSuccessStatusCode)
+                {
+                    return new MailingCallResult(
+                        IsSuccess: true,
+                        ResponseBody: responseBody,
+                        RequestUrl: requestUrl,
+                        StatusCode: (int)response.StatusCode,
+                        Error: string.Empty);
+                }
+
+                lastFailure = new MailingCallResult(
+                    IsSuccess: false,
+                    ResponseBody: responseBody,
+                    RequestUrl: requestUrl,
+                    StatusCode: (int)response.StatusCode,
+                    Error: string.Empty);
+                hasFailure = true;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                lastFailure = new MailingCallResult(
+                    IsSuccess: false,
+                    ResponseBody: string.Empty,
+                    RequestUrl: requestUrl,
+                    StatusCode: 0,
+                    Error: ex.Message);
+                hasFailure = true;
             }
         }
 
-        return "http://localhost:7005";
+        return hasFailure ? lastFailure : new MailingCallResult(
+            IsSuccess: false,
+            ResponseBody: string.Empty,
+            RequestUrl: "(no mailing endpoint configured)",
+            StatusCode: 0,
+            Error: "No candidate mailing endpoint was configured.");
     }
 
     private string GetFooterImageUrl() =>
         _configuration["Transcription:FooterImageUrl"]?.Trim()
         ?? "http://smartserve.ecowas.int/assets/images/logo/smartServeFooter.png";
 
-    private object CreateRoundOffPayload(string[] emails, Transcription transcription, string footerImageUrl) => new
+    private object CreateRoundUpPayload(string[] emails, Transcription transcription, string footerImageUrl) => new
     {
         recipients = emails,
-        templateName = "TranscriptionRoundOff",
+        templateName = "TranscriptionRoundUp",
         subject = $"Programme Round-Up: {BuildDisplayTitle(transcription)}",
         model = new Dictionary<string, string>
         {

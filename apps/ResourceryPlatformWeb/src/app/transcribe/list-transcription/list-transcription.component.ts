@@ -1,4 +1,5 @@
-import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { ConfigStateService, LocalizationService, PermissionService } from '@abp/ng.core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranscriptionDto, TranscriptionService, TranscriptionDistributionDto, TranscriptionDistributionService } from '../../proxy/workflow/transcriptions';
@@ -7,11 +8,12 @@ import { TranscriptionDto, TranscriptionService, TranscriptionDistributionDto, T
   templateUrl: './list-transcription.component.html',
   styleUrls: ['./list-transcription.component.scss'],
 })
-export class ListTranscriptionComponent implements OnInit {
+export class ListTranscriptionComponent implements OnInit, OnDestroy {
   @ViewChild('deleteTranscriptionModal') deleteTranscriptionModal!: TemplateRef<unknown>;
   @ViewChild('shareTranscriptionModal') shareTranscriptionModal!: TemplateRef<unknown>;
 
   loading = false;
+  tableLoading = false;
   error: string | null = null;
   deletingId: string | null = null;
   transcriptions: TranscriptionDto[] = [];
@@ -24,6 +26,7 @@ export class ListTranscriptionComponent implements OnInit {
   hasTranscriptionDeletePermission = false;
   currentUserId: string | null = null;
   isDcpAdministrator = false;
+  canAccessDistributionList = false;
   pendingDeleteItem: TranscriptionDto | null = null;
   deleteConfirmationTitle = '';
   actionLabel = 'Action';
@@ -39,8 +42,16 @@ export class ListTranscriptionComponent implements OnInit {
   selectedRecipientEmails = new Set<string>();
   totalCount = 0;
   page = 1;
-  pageSize = 10;
+  pageSize = 50;
   pageSizeOptions = [10, 25, 50, 100];
+  private readonly pageSizeStorageKey = 'transcriptions.list.pageSize';
+  private readonly titleSearchSubject = new Subject<string>();
+  private titleSearchSubscription?: Subscription;
+  private listRequestSubscription?: Subscription;
+  private loadRequestId = 0;
+
+  private searchSubject = new Subject<void>();
+  private searchSubscription: Subscription | null = null;
 
   constructor(
     private transcriptionService: TranscriptionService,
@@ -55,12 +66,26 @@ export class ListTranscriptionComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.restorePageSize();
     this.hasTranscriptionCreatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Create');
     this.hasTranscriptionUpdatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Update');
     this.hasTranscriptionDeletePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Delete');
     this.resolveCurrentUserContext();
     this.loadTranscriptions();
 
+    this.searchSubscription = this.searchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged()
+    ).subscribe(() => {
+      this.page = 1;
+      this.loadTranscriptions(false);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.searchSubscription?.unsubscribe();
+    this.titleSearchSubscription?.unsubscribe();
+    this.listRequestSubscription?.unsubscribe();
   }
 
   get filteredTranscriptions(): TranscriptionDto[] {
@@ -69,20 +94,17 @@ export class ListTranscriptionComponent implements OnInit {
 
   onTitleSearch(value: string): void {
     this.searchTitle = value;
-    this.page = 1;
-    this.loadTranscriptions();
+    this.searchSubject.next();
   }
 
   onDateFromSearch(value: string): void {
     this.searchDateFrom = value;
-    this.page = 1;
-    this.loadTranscriptions();
+    this.searchSubject.next();
   }
 
   onDateToSearch(value: string): void {
     this.searchDateTo = value;
-    this.page = 1;
-    this.loadTranscriptions();
+    this.searchSubject.next();
   }
 
   clearFilters(): void {
@@ -91,7 +113,7 @@ export class ListTranscriptionComponent implements OnInit {
     this.searchDateFrom = '';
     this.searchDateTo = '';
     this.page = 1;
-    this.loadTranscriptions();
+    this.loadTranscriptions(false);
   }
 
   deleteTranscription(item: TranscriptionDto): void {
@@ -237,6 +259,14 @@ export class ListTranscriptionComponent implements OnInit {
 
     const roles = (currentUser?.roles ?? []) as string[];
     this.isDcpAdministrator = roles.some(role => this.isDcpAdministratorRole(role));
+    this.canAccessDistributionList = roles.some(role =>
+      this.isAdminRole(role) || this.isDcpAdministratorRole(role)
+    );
+  }
+
+  private isAdminRole(role: string | null | undefined): boolean {
+    const value = (role ?? '').trim().toLowerCase();
+    return value === 'admin';
   }
 
   private isDcpAdministratorRole(role: string | null | undefined): boolean {
@@ -264,16 +294,46 @@ export class ListTranscriptionComponent implements OnInit {
     });
   }
 
+  previewRoundUp(): void {
+    if (!this.sharingTranscription || this.previewLoading) return;
+
+    this.previewLoading = true;
+    this.error = null;
+    this.distributionService.previewRoundUpTemplate().subscribe({
+      next: html => {
+        this.previewLoading = false;
+        const previewWindow = window.open('', '_blank');
+        if (previewWindow) {
+          previewWindow.document.open();
+          previewWindow.document.write(html);
+          previewWindow.document.close();
+        }
+      },
+      error: () => {
+        this.previewLoading = false;
+        this.error = 'Unable to preview the Round-Up template.';
+      }
+    });
+  }
+
   private t(key: string, fallback: string): string {
     const value = this.localizationService.instant(key);
     return value && value !== key ? value : fallback;
   }
 
-  private loadTranscriptions(): void {
-    this.loading = true;
+  private loadTranscriptions(reloadPage: boolean = true): void {
+    const requestId = ++this.loadRequestId;
+
+    this.listRequestSubscription?.unsubscribe();
+
+    if (reloadPage) {
+      this.loading = true;
+    } else {
+      this.tableLoading = true;
+    }
     this.error = null;
 
-    this.transcriptionService.getList({
+    this.listRequestSubscription = this.transcriptionService.getList({
       skipCount: (this.page - 1) * this.pageSize,
       maxResultCount: this.pageSize,
       sorting: 'creationTime desc',
@@ -282,24 +342,59 @@ export class ListTranscriptionComponent implements OnInit {
       dateTo: this.searchDateTo || undefined,
     }).subscribe({
       next: result => {
+        if (requestId !== this.loadRequestId) {
+          return;
+        }
+
         this.transcriptions = result.items ?? [];
         this.totalCount = result.totalCount ?? 0;
 
         if (this.totalCount > 0 && this.page > this.totalPages) {
           this.page = this.totalPages;
-          this.loadTranscriptions();
+          this.loadTranscriptions(false);
           return;
         }
 
         this.loading = false;
+        this.tableLoading = false;
       },
       error: () => {
+        if (requestId !== this.loadRequestId) {
+          return;
+        }
+
         this.error = 'Unable to load transcriptions.';
         this.transcriptions = [];
         this.totalCount = 0;
         this.loading = false;
+        this.tableLoading = false;
+      },
+      complete: () => {
+        if (requestId === this.loadRequestId) {
+          this.loading = false;
+          this.tableLoading = false;
+        }
       },
     });
+  }
+
+  private restorePageSize(): void {
+    try {
+      const savedPageSize = Number(localStorage.getItem(this.pageSizeStorageKey));
+      if (this.pageSizeOptions.includes(savedPageSize) && savedPageSize > 0) {
+        this.pageSize = savedPageSize;
+      }
+    } catch {
+      // Local storage may be unavailable; keep the default page size.
+    }
+  }
+
+  private savePageSize(): void {
+    try {
+      localStorage.setItem(this.pageSizeStorageKey, String(this.pageSize));
+    } catch {
+      // Local storage may be unavailable; the current in-memory selection still applies.
+    }
   }
 
   private toDateInputValue(value?: string): string {
@@ -324,18 +419,19 @@ export class ListTranscriptionComponent implements OnInit {
     }
 
     this.page = page;
-    this.loadTranscriptions();
+    this.loadTranscriptions(false);
   }
 
-  onPageSizeChange(value: string): void {
+  onPageSizeChange(value: string | number): void {
     const pageSize = Number(value);
-    if (!Number.isFinite(pageSize) || pageSize <= 0) {
+    if (!this.pageSizeOptions.includes(pageSize)) {
       return;
     }
 
     this.pageSize = pageSize;
     this.page = 1;
-    this.loadTranscriptions();
+    this.savePageSize();
+    this.loadTranscriptions(false);
   }
 
   get totalPages(): number {
@@ -369,4 +465,6 @@ export class ListTranscriptionComponent implements OnInit {
       'failed', 'submissionfailed', 'error'
     ].includes(normalized);
   }
+
+  previewLoading = false;
 }

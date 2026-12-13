@@ -25,7 +25,7 @@ export interface PreviewShareTranscriptionDto {
   transcriptionId: string;
 }
 
-export interface RoundOffTranscriptionDto {
+export interface RoundUpTranscriptionDto {
   transcriptionId: string;
   distributionIds: string[];
   recipientEmails: string[];

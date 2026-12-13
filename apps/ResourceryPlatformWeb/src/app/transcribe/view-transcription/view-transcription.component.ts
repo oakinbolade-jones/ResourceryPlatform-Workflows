@@ -89,6 +89,10 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
   reportError: string | null = null;
   reportStatus: string | null = null;
   reportGenerating = false;
+  reportTitle = '';
+  reportType = 'Meeting Report';
+  reportDetailLevel = 'Detailed';
+  reportLanguage: string | null = null;
 
   private allWords: TranscriptWord[] = [];
   private playbackFrame: number | null = null;
@@ -98,6 +102,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
   private readonly translationEndpoint = `${environment.apis.default.url}/api/workflow/translations/translate`;
   private readonly summaryEndpoint = `${environment.apis.default.url}/api/workflow/summarization/summarize`;
   private readonly textSummaryEndpoint = `${environment.apis.default.url}/api/workflow/summarization/text/summarize`;
+  private readonly reportEndpoint = `${environment.apis.default.url}/api/workflow/summarization/report`;
   private readonly translationLanguageCodes = ['en', 'fr', 'pt'] as const;
   private readonly summaryLanguageCodes = ['en', 'fr', 'pt'] as const;
   private readonly availableSummaryTypes = [
@@ -131,7 +136,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     this.hasTranscriptionCreatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Create');
     this.hasTranscriptionUpdatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Update');
     this.hasTranscriptionDeletePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Delete');
-    this.selectedSummaryType = this.availableSummaryTypes[0].value;
+    this.selectedSummaryType = this.availableSummaryTypes[3].value;
     this.transcriptionId = this.route.snapshot.paramMap.get('id') ?? '';
     const sourceReferenceId = this.route.snapshot.queryParamMap.get('sourceReferenceId') ?? '';
 
@@ -246,6 +251,9 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     this.summaryPreviewType = null;
     this.bindTranscriptFromField(transcription);
     this.loading = false;
+
+    this.reportTitle = this.transcription?.title?.trim() || 'Transcription Report';
+    this.reportLanguage = this.normalizeLanguageCode(this.transcription?.language ?? 'en');
   }
 
   private handleLoadError(message: string): void {
@@ -628,7 +636,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     return transcriptValue.trim();
   }
 
-  private summarizeTranscriptText(inputText?: string): string {
+  private summarizeTranscriptText(inputText?: string, summaryType: string = 'DetailedMinutes'): string {
     const transcriptText = (inputText ?? this.getTranscriptText()).trim();
     if (!transcriptText) {
       return '';
@@ -637,13 +645,23 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     const normalizedText = transcriptText.replace(/\s+/g, ' ').trim();
     const sentences = normalizedText.split(/(?<=[.!?])\s+/).map(part => part.trim()).filter(Boolean);
 
+    const limits = summaryType === 'ExecutiveSummary'
+      ? { sentenceCount: 4, characterCount: 1800 }
+      : summaryType === 'AbstractiveSummary'
+        ? { sentenceCount: 8, characterCount: 3200 }
+        : summaryType === 'ExtractiveSummary'
+          ? { sentenceCount: 12, characterCount: 4800 }
+          : { sentenceCount: 20, characterCount: 10000 };
+
     if (!sentences.length) {
-      return normalizedText.slice(0, 1200);
+      return normalizedText.slice(0, limits.characterCount);
     }
 
-    const summarySentences = sentences.slice(0, Math.min(5, sentences.length));
+    const summarySentences = sentences.slice(0, Math.min(limits.sentenceCount, sentences.length));
     const summaryText = summarySentences.join(' ');
-    return summaryText.length > 1200 ? `${summaryText.slice(0, 1197).trim()}...` : summaryText;
+    return summaryText.length > limits.characterCount
+      ? `${summaryText.slice(0, limits.characterCount - 3).trim()}...`
+      : summaryText;
   }
 
   private async summarizeText(text: string, targetLanguage: string, summaryType: string): Promise<string> {
@@ -675,7 +693,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
       console.warn('Summary endpoint call failed; falling back to local summary generation.', error);
     }
 
-    let fallbackSummary = this.summarizeTranscriptText(text);
+    let fallbackSummary = this.summarizeTranscriptText(text, summaryType);
     if (!fallbackSummary.trim()) {
       throw new Error('The summarization service returned no summary content.');
     }
@@ -764,7 +782,7 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
         this.http.post<{ summary?: string; language?: string }>(this.textSummaryEndpoint, {
           text: transcriptText,
           language: language === 'xx' ? null : language,
-          sentenceCount: 5,
+          sentenceCount: 20,
         })
       );
 
@@ -1075,49 +1093,48 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
 
   async generateReportDraft(): Promise<void> {
     const transcriptText = this.getTranscriptText();
-    const summary = this.summaryText.trim();
-    const translation = this.translationText.trim();
 
-    if (!transcriptText && !summary && !translation) {
-      this.reportError = 'No transcript, summary, or translation text is available to generate a report.';
+    if (!transcriptText.trim()) {
+      this.reportError = 'No transcript text is available to generate a report.';
       this.reportStatus = null;
       return;
     }
 
     this.reportError = null;
-    this.reportStatus = null;
+    this.reportStatus = 'Preparing transcript and sample files...';
     this.reportGenerating = true;
 
     try {
-      const title = this.escapeHtml(this.transcription?.title || 'Transcription Report');
-      const generatedAt = new Date().toLocaleString();
-      const prompt = this.reportPrompt.trim();
-      const summarySection = summary || 'No summary generated yet.';
-      const translationSection = translation || 'No translation generated yet.';
-      const transcriptExcerpt = (transcriptText || '').slice(0, 4000);
-      const promptSection = prompt || 'No additional reporting prompt provided.';
-      const attachmentList = this.reportAttachments.length
-        ? `<ul>${this.reportAttachments.map(file => `<li>${this.escapeHtml(file.name)}</li>`).join('')}</ul>`
-        : '<p>No supporting files attached.</p>';
+      const formData = new FormData();
+      formData.append('prompt', this.reportPrompt.trim());
+      formData.append('transcript', transcriptText);
+      formData.append('summary', this.summaryText.trim());
+      formData.append('translation', this.translationText.trim());
+      formData.append('title', (this.reportTitle.trim() || 'Transcription Report'));
+      formData.append('language', this.reportLanguage || 'en');
+      formData.append('detailLevel', this.reportDetailLevel);
+      formData.append('reportType', this.reportType);
 
-      this.reportEditorHtml = `
-        <h3>${title}</h3>
-        <p><strong>Generated:</strong> ${this.escapeHtml(generatedAt)}</p>
-        <h4>Executive Summary</h4>
-        <p>${this.escapeHtml(summarySection).replace(/\n/g, '<br>')}</p>
-        <h4>Translation Snapshot</h4>
-        <p>${this.escapeHtml(translationSection).replace(/\n/g, '<br>')}</p>
-        <h4>Transcript Excerpt</h4>
-        <p>${this.escapeHtml(transcriptExcerpt).replace(/\n/g, '<br>')}</p>
-        <h4>Additional Prompt</h4>
-        <p>${this.escapeHtml(promptSection).replace(/\n/g, '<br>')}</p>
-        <h4>Copilot Prompt Attachments</h4>
-        ${attachmentList}
-      `.trim();
+      for (const file of this.reportAttachments) {
+        formData.append('files', file, file.name);
+      }
 
-      this.reportStatus = 'Report draft generated. You can edit it in the editor before downloading.';
+      const response = await firstValueFrom(
+        this.http.post<{ reportHtml?: string; reportText?: string }>(this.reportEndpoint, formData)
+      );
+
+      const reportHtml = (response?.reportHtml ?? '').trim();
+      if (!reportHtml) {
+        throw new Error('The report service returned no report content.');
+      }
+
+      this.reportEditorHtml = reportHtml;
+      this.reportStatus = 'Report generated from the transcript and attached samples. Review and edit it before downloading.';
     } catch (error) {
-      this.reportError = error instanceof Error ? error.message : 'Unable to generate report draft.';
+      console.error('Report generation failed.', error);
+      this.reportError = error instanceof Error
+        ? error.message
+        : 'Unable to generate report draft.';
     } finally {
       this.reportGenerating = false;
     }

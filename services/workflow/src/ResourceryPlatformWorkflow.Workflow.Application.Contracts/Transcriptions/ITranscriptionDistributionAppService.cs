@@ -18,9 +18,9 @@ public interface ITranscriptionDistributionAppService : IApplicationService
     [AllowAnonymous]
     Task<string> PreviewShareAsync(PreviewShareTranscriptionDto input);
     [AllowAnonymous]
-    Task SendRoundOffAsync();
+    Task SendRoundUpAsync();
     [AllowAnonymous]
-    Task RoundOffAsync(RoundOffTranscriptionDto input);
+    Task RoundUpAsync(RoundUpTranscriptionDto input);
     [AllowAnonymous]
-    Task<string> PreviewRoundOffAsync();
+    Task<string> PreviewRoundUpAsync();
 }

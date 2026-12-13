@@ -1,6 +1,6 @@
 import { Rest, RestService } from '@abp/ng.core';
 import { Injectable } from '@angular/core';
-import type { CreateUpdateTranscriptionDistributionDto, PreviewShareTranscriptionDto, RoundOffTranscriptionDto, ShareTranscriptionDto, TranscriptionDistributionDto } from './distribution.models';
+import type { CreateUpdateTranscriptionDistributionDto, PreviewShareTranscriptionDto, RoundUpTranscriptionDto, ShareTranscriptionDto, TranscriptionDistributionDto } from './distribution.models';
 
 @Injectable({ providedIn: 'root' })
 export class TranscriptionDistributionService {
@@ -42,25 +42,24 @@ export class TranscriptionDistributionService {
       { apiName: this.apiName, ...config }
     );
 
-  roundOff = (input: RoundOffTranscriptionDto, config?: Partial<Rest.Config>) =>
+  roundUp = (input: RoundUpTranscriptionDto, config?: Partial<Rest.Config>) =>
     this.restService.request<any, void>(
-      { method: 'POST', url: '/api/workflow/transcription-distribution/round-off', body: input },
+      { method: 'POST', url: '/api/workflow/transcription-distribution/round-up', body: input },
       { apiName: this.apiName, ...config }
     );
 
-  previewRoundOffTemplate = (config?: Partial<Rest.Config>) =>
+  previewRoundUpTemplate = (config?: Partial<Rest.Config>) =>
     this.restService.request<any, string>(
       {
-        method: 'POST',
-        url: '/api/workflow/transcription-distribution/round-off/preview',
+        method: 'POST', url: '/api/workflow/transcription-distribution/round-up/preview',
         responseType: 'text' as 'json',
       },
       { apiName: this.apiName, ...config }
     );
 
-  sendRoundOff = (config?: Partial<Rest.Config>) =>
+  sendRoundUp = (config?: Partial<Rest.Config>) =>
     this.restService.request<any, void>(
-      { method: 'POST', url: '/api/workflow/transcription-distribution/round-off/send' },
+      { method: 'POST', url: '/api/workflow/transcription-distribution/round-up/send' },
       { apiName: this.apiName, ...config }
     );
 

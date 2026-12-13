@@ -81,7 +81,7 @@ public class TranscriptionDistributionAppService(
     }
 
     [AllowAnonymous]
-    public async Task SendRoundOffAsync()
+    public async Task SendRoundUpAsync()
     {
         var queryable = await repository.GetQueryableAsync();
         var recipients = await AsyncExecuter.ToListAsync(
@@ -90,13 +90,13 @@ public class TranscriptionDistributionAppService(
         if (recipients.Count == 0)
             throw new UserFriendlyException("No distribution recipients have notifications enabled.");
 
-        await transcriptionMailService.SendRoundOffAsync(recipients);
+        await transcriptionMailService.SendRoundUpAsync(recipients);
     }
 
     [AllowAnonymous]
-    public Task<string> PreviewRoundOffAsync()
+    public Task<string> PreviewRoundUpAsync()
     {
-        return transcriptionMailService.PreviewRoundOffTemplateAsync();
+        return transcriptionMailService.PreviewRoundUpTemplateAsync();
     }
 
     [AllowAnonymous]
@@ -104,11 +104,11 @@ public class TranscriptionDistributionAppService(
     {
         Check.NotNull(input, nameof(input));
         var transcription = await transcriptionRepository.GetAsync(input.TranscriptionId);
-        return await transcriptionMailService.PreviewRoundOffAsync(transcription);
+        return await transcriptionMailService.PreviewRoundUpAsync(transcription);
     }
 
     [AllowAnonymous]
-    public async Task RoundOffAsync(RoundOffTranscriptionDto input)
+    public async Task RoundUpAsync(RoundUpTranscriptionDto input)
     {
         Check.NotNull(input, nameof(input));
         var transcription = await transcriptionRepository.GetAsync(input.TranscriptionId);
@@ -130,7 +130,7 @@ public class TranscriptionDistributionAppService(
                 GuidGenerator.Create(), email, string.Empty, string.Empty, string.Empty, false));
         }
 
-        await transcriptionMailService.RoundOffAsync(transcription, recipients);
+        await transcriptionMailService.RoundUpAsync(transcription, recipients);
     }
 
     private static TranscriptionDistributionDto Map(TranscriptionDistribution entity) => new()

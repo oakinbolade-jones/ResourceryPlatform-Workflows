@@ -79,6 +79,17 @@
     position: relative;
     z-index: 1;
     box-shadow: inset 0 0 0 1px rgba(25, 135, 84, 0.05);
+
+    .table-loading-bottom {
+      min-height: 2.25rem;
+      border-top: 1px solid #b7d9c3;
+      background: #f5fbf7;
+
+      .progress-bar {
+        min-width: 35%;
+        animation-duration: 0.8s;
+      }
+    }
   }
 
   .table-shell *,
@@ -270,6 +281,30 @@
         }
       }
     }
+  }
+
+  .progress-bar-striped,
+  .progress-bar.progress-bar-striped {
+    background-image: linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.35) 25%,
+      transparent 25%,
+      transparent 50%,
+      rgba(255, 255, 255, 0.35) 50%,
+      rgba(255, 255, 255, 0.35) 75%,
+      transparent 75%,
+      transparent
+    );
+    background-size: 1rem 1rem;
+  }
+
+  .progress-bar.progress-bar-animated {
+    animation: transcription-loading-stripes 0.8s linear infinite;
+  }
+
+  @keyframes transcription-loading-stripes {
+    from { background-position: 1rem 0; }
+    to { background-position: 0 0; }
   }
 }
 

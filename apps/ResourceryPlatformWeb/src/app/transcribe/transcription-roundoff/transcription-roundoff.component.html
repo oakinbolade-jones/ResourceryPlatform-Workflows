@@ -22,14 +22,14 @@
       <i class="fa fa-eye me-2" aria-hidden="true"></i>
       {{ previewLoading ? 'Loading preview...' : 'Refresh Preview' }}
     </button>
-    <button type="button" class="btn btn-success rounded-5 px-4" (click)="sendRoundOff()" [disabled]="sending">
+    <button type="button" class="btn btn-success rounded-5 px-4" (click)="sendRoundUp()" [disabled]="sending">
       <i class="fa fa-paper-plane me-2" aria-hidden="true"></i>
       {{ sending ? 'Sending...' : 'Send Round-Up Mail' }}
     </button>
   </div>
 
-  <div class="roundoff-preview-shell border border-success rounded bg-light p-3">
+  <div class="roundup-preview-shell border border-success rounded bg-light p-3">
     <div *ngIf="previewLoading" class="text-center text-muted py-5">Loading the latest template preview...</div>
-    <iframe *ngIf="!previewLoading && previewHtml" class="roundoff-preview-frame" [srcdoc]="previewHtml" title="Round-Up template preview"></iframe>
+    <iframe *ngIf="!previewLoading && previewHtml" class="roundup-preview-frame" [srcdoc]="previewHtml" title="Round-Up template preview"></iframe>
   </div>
 </div>

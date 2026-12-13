@@ -8,7 +8,7 @@ import { ViewTranscriptionComponent } from './view-transcription/view-transcript
 import { EditTranscriptionsComponent } from './edit-transcriptions/edit-transcriptions.component';
 import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
 import { TranscriptionDistributionComponent } from './transcription-distribution/transcription-distribution.component';
-import { TranscriptionRoundOffComponent } from './transcription-roundoff/transcription-roundoff.component';
+import { TranscriptionRoundUpComponent } from './transcription-roundup/transcription-roundup.component';
 
 @NgModule({
   declarations: [
@@ -18,7 +18,7 @@ import { TranscriptionRoundOffComponent } from './transcription-roundoff/transcr
     EditTranscriptionsComponent,
     TranscribeStatusComponent,
     TranscriptionDistributionComponent,
-    TranscriptionRoundOffComponent,
+    TranscriptionRoundUpComponent,
   ],
   imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule, FormsModule],
 })

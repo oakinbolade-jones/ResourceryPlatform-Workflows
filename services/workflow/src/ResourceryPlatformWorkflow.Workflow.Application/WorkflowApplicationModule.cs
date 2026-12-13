@@ -2,6 +2,7 @@ using System;
 using Azure;
 using Azure.AI.TextAnalytics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using ResourceryPlatformWorkflow.Workflow.Requests;
 using ResourceryPlatformWorkflow.Workflow.Summarization;
@@ -120,6 +121,17 @@ public class WorkflowApplicationModule : AbpModule
             options.VaultUri = azureKeyVaultOptions.VaultUri;
         });
 
+        context.Services.AddHttpClient<IReportGenerationService, AzureOpenAIReportService>((_, client) =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(20);
+        })
+        .AddStandardResilienceHandler(options =>
+        {
+            options.AttemptTimeout.Timeout = TimeSpan.FromMinutes(10);
+            options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(21);
+            options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(20);
+        });
+
         context.Services.AddHttpClient<ITranslationService, AzureTranslatorService>((_, client) =>
         {
             if (string.IsNullOrWhiteSpace(azureTranslatorOptions.Endpoint))
@@ -190,6 +202,43 @@ public class WorkflowApplicationModule : AbpModule
             IAzureLanguageSummarizationService,
             AzureLanguageSummarizationService
         >();
+
+        var azureOpenAIReportOptions = AzureEnvironmentOptions.Resolve<AzureOpenAIReportOptions>(
+            AzureOpenAIReportOptions.SectionName,
+            configuration
+        );
+        azureOpenAIReportOptions.Endpoint = AzureEnvironmentOptions.GetValue(
+            configuration,
+            AzureOpenAIReportOptions.SectionName,
+            nameof(AzureOpenAIReportOptions.Endpoint)
+        );
+        azureOpenAIReportOptions.Key = AzureEnvironmentOptions.GetValue(
+            configuration,
+            AzureOpenAIReportOptions.SectionName,
+            nameof(AzureOpenAIReportOptions.Key)
+        );
+        azureOpenAIReportOptions.Deployment = AzureEnvironmentOptions.GetValue(
+            configuration,
+            AzureOpenAIReportOptions.SectionName,
+            nameof(AzureOpenAIReportOptions.Deployment)
+        );
+        azureOpenAIReportOptions.ApiVersion = AzureEnvironmentOptions.GetValue(
+            configuration,
+            AzureOpenAIReportOptions.SectionName,
+            nameof(AzureOpenAIReportOptions.ApiVersion)
+        );
+
+        context.Services.Configure<AzureOpenAIReportOptions>(options =>
+        {
+            options.Endpoint = azureOpenAIReportOptions.Endpoint;
+            options.Key = azureOpenAIReportOptions.Key;
+            options.Deployment = azureOpenAIReportOptions.Deployment;
+            options.ApiVersion = string.IsNullOrWhiteSpace(azureOpenAIReportOptions.ApiVersion)
+                ? "2024-10-21"
+                : azureOpenAIReportOptions.ApiVersion;
+            options.MaxTranscriptCharacters = azureOpenAIReportOptions.MaxTranscriptCharacters;
+            options.MaxSampleCharactersPerFile = azureOpenAIReportOptions.MaxSampleCharactersPerFile;
+        });
     }
 
     private static string ResolveFromEnvironment(

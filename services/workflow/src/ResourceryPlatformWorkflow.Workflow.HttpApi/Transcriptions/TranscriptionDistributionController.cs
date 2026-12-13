@@ -39,27 +39,27 @@ public class TranscriptionDistributionController(ITranscriptionDistributionAppSe
     [AllowAnonymous]
     public Task<string> PreviewShareAsync(PreviewShareTranscriptionDto input) => appService.PreviewShareAsync(input);
 
-    [HttpPost("round-off")]
+    [HttpPost("round-up")]
     [AllowAnonymous]
-    public Task RoundOffAsync(RoundOffTranscriptionDto input) => appService.RoundOffAsync(input);
+    public Task RoundUpAsync(RoundUpTranscriptionDto input) => appService.RoundUpAsync(input);
 
-    [HttpPost("round-off/send")]
+    [HttpPost("round-up/send")]
     [AllowAnonymous]
-    public Task SendRoundOffAsync() => appService.SendRoundOffAsync();
+    public Task SendRoundUpAsync() => appService.SendRoundUpAsync();
 
-    [HttpPost("round-off/preview")]
+    [HttpPost("round-up/preview")]
     [AllowAnonymous]
-    public async Task<IActionResult> PreviewRoundOffAsync()
+    public async Task<IActionResult> PreviewRoundUpAsync()
     {
-        var html = await appService.PreviewRoundOffAsync();
+        var html = await appService.PreviewRoundUpAsync();
         return Content(html, "text/html", Encoding.UTF8);
     }
 
-    [HttpGet("round-off/preview")]
+    [HttpGet("round-up/preview")]
     [AllowAnonymous]
-    public async Task<IActionResult> PreviewRoundOffGetAsync()
+    public async Task<IActionResult> PreviewRoundUpGetAsync()
     {
-        var html = await appService.PreviewRoundOffAsync();
+        var html = await appService.PreviewRoundUpAsync();
         return Content(html, "text/html", Encoding.UTF8);
     }
 }

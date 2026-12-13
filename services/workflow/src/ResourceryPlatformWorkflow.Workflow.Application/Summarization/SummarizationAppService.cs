@@ -33,15 +33,29 @@ public class SummarizationAppService :
             ? "en"
             : input.Language.Trim();
 
+        var summaryType = string.IsNullOrWhiteSpace(input.SummaryType)
+            ? "DetailedMinutes"
+            : input.SummaryType.Trim();
+
+        var sentenceCount = summaryType switch
+        {
+            "ExecutiveSummary" => 4,
+            "AbstractiveSummary" => 8,
+            "ExtractiveSummary" => 12,
+            "DetailedMinutes" => 20,
+            "" => 8
+        };
+
         var summary = await _summarizationService.SummarizeAsync(
             input.Transcript,
-            language
+            language,
+            sentenceCount
         );
 
         return new MeetingSummaryDto
         {
             Summary = summary,
-            SummaryType = "AbstractiveSummary",
+            SummaryType = summaryType,
             Language = language
         };
     }

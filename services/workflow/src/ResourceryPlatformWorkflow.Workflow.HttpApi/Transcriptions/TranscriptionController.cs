@@ -569,6 +569,21 @@ public class TranscriptionController(
         {
             transcription = await ReconcileExistingTranscriptionFromPendingAsync(transcription, staged);
             staged ??= await GetPendingTranscriptionAsync(sourceReferenceId);
+
+            if (HasMissingPersistedResultFields(transcription))
+            {
+                var backfillLanguage = staged?.Language ?? transcription.Language ?? "en";
+                await TryBackfillMissingFieldsFromWipoAsync(sourceReferenceId, backfillLanguage);
+
+                transcription = await _transcriptionAppService.GetBySourceReferenceIdAsync(sourceReferenceId);
+                staged = await GetPendingTranscriptionAsync(sourceReferenceId);
+
+                if (transcription != null)
+                {
+                    transcription = await ReconcileExistingTranscriptionFromPendingAsync(transcription, staged);
+                    staged ??= await GetPendingTranscriptionAsync(sourceReferenceId);
+                }
+            }
         }
 
         if (staged == null && transcription == null)
@@ -580,6 +595,7 @@ public class TranscriptionController(
             ? staged.Status
             : transcription?.Status ?? "Unknown";
         var language = staged?.Language ?? transcription?.Language ?? "en";
+        var percentage = ResolveSubmissionPercentage(staged?.Percentage, status);
         var resolvedLinkJson = ResolveStagedOrPersistedValue(staged?.LinkJson, transcription?.LinkJson);
         var resolvedLinkSrt = ResolveStagedOrPersistedValue(staged?.LinkSrt, transcription?.LinkSrt);
         var resolvedLinkHtml = ResolveStagedOrPersistedValue(staged?.LinkHtml, transcription?.LinkHtml);
@@ -598,6 +614,7 @@ public class TranscriptionController(
             transcriptionId = staged?.TranscriptionId ?? transcription?.Id,
             status,
             language,
+            percentage,
             linkJson = resolvedLinkJson,
             linkSrt = resolvedLinkSrt,
             linkHtml = resolvedLinkHtml,
@@ -709,11 +726,115 @@ public class TranscriptionController(
             : persistedValue;
     }
 
+    private static double ResolveSubmissionPercentage(double? explicitPercentage, string status)
+    {
+        if (explicitPercentage.HasValue)
+        {
+            if (double.IsNaN(explicitPercentage.Value))
+            {
+                return 0;
+            }
+
+            return Math.Clamp(explicitPercentage.Value, 0, 100);
+        }
+
+        return status?.Trim().ToLowerInvariant() switch
+        {
+            "queued" or "pending" or "draft" => 5,
+            "submitting" => 10,
+            "submitted" => 20,
+            "processing" or "inprogress" => 40,
+            "finished" or "done" or "completed" or "success" or "successful" or "succeeded" => 100,
+            _ => 0
+        };
+    }
+
     private static string ResolveEmptyPersistedValue(string persistedValue, string reconciledValue)
     {
         return string.IsNullOrWhiteSpace(persistedValue)
             ? reconciledValue
             : persistedValue;
+    }
+
+    private static bool HasMissingPersistedResultFields(TranscriptionDto transcription)
+    {
+        if (transcription == null)
+        {
+            return false;
+        }
+
+        return string.IsNullOrWhiteSpace(transcription.Transcript)
+               || string.IsNullOrWhiteSpace(transcription.LinkJson)
+               || string.IsNullOrWhiteSpace(transcription.LinkSrt)
+               || string.IsNullOrWhiteSpace(transcription.LinkHtml)
+               || string.IsNullOrWhiteSpace(transcription.LinkTxt)
+               || string.IsNullOrWhiteSpace(transcription.LinkDocx)
+               || string.IsNullOrWhiteSpace(transcription.LinkVerbatimDocx);
+    }
+
+    private async Task TryBackfillMissingFieldsFromWipoAsync(string sourceReferenceId, string language)
+    {
+        try
+        {
+            var payload = await QueryWipoStatusPayloadAsync(sourceReferenceId, language);
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                return;
+            }
+
+            await ProcessWipoStatusPayloadAsync(sourceReferenceId, payload);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "WIPO backfill payload was not valid JSON. SourceReferenceId={SourceReferenceId}",
+                sourceReferenceId
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to backfill missing transcription result fields from WIPO. SourceReferenceId={SourceReferenceId}",
+                sourceReferenceId
+            );
+        }
+    }
+
+    private async Task<string> QueryWipoStatusPayloadAsync(string sourceReferenceId, string language)
+    {
+        var normalizedLanguage = string.IsNullOrWhiteSpace(language) ? "en" : language.Trim();
+        var query =
+            $"organization_code={Uri.EscapeDataString(OrganizationCode)}" +
+            $"&language={Uri.EscapeDataString(normalizedLanguage)}" +
+            $"&source_reference_id={Uri.EscapeDataString(sourceReferenceId)}";
+
+        var endpoint = $"{WipoBaseUrl}/TranscriptionResults?{query}";
+        using var httpClient = CreateWipoClient();
+
+        var response = await httpClient.GetAsync(endpoint);
+        var payload = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode &&
+            normalizedLanguage.Equals("xx", StringComparison.OrdinalIgnoreCase))
+        {
+            var fallbackQuery =
+                $"organization_code={Uri.EscapeDataString(OrganizationCode)}" +
+                $"&language={Uri.EscapeDataString("en")}" +
+                $"&source_reference_id={Uri.EscapeDataString(sourceReferenceId)}";
+
+            var fallbackEndpoint = $"{WipoBaseUrl}/TranscriptionResults?{fallbackQuery}";
+            response = await httpClient.GetAsync(fallbackEndpoint);
+            payload = await response.Content.ReadAsStringAsync();
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return string.Empty;
+        }
+
+        return payload;
     }
 
     private async Task<TranscriptionDto> PromoteCompletedPendingTranscriptionAsync(
@@ -1061,11 +1182,10 @@ public class TranscriptionController(
 
             if (!isResolvedCompleted)
             {
-                // Strict mode: do not persist in-progress/failed statuses or result fields to DB.
-                // Keep staged cache updated for a later finished write-through.
                 if (staged != null)
                 {
                     staged.Status = string.IsNullOrWhiteSpace(parsedStatus) ? staged.Status : parsedStatus;
+                    staged.Percentage = parsedPercent ?? staged.Percentage;
                     staged.LinkJson = string.IsNullOrWhiteSpace(linkJson) ? staged.LinkJson : linkJson;
                     staged.LinkSrt = string.IsNullOrWhiteSpace(linkSrt) ? staged.LinkSrt : linkSrt;
                     staged.LinkHtml = string.IsNullOrWhiteSpace(linkHtml) ? staged.LinkHtml : linkHtml;
@@ -1076,6 +1196,62 @@ public class TranscriptionController(
                     staged.WipoStatusResponseRaw = payload;
                     staged.LastUpdatedUtc = DateTime.UtcNow;
                     await SetPendingTranscriptionAsync(staged);
+                }
+
+                // Backfill only missing DB result fields when WIPO already has links, without persisting transient status.
+                if (HasMissingPersistedResultFields(transcription))
+                {
+                    var resolvedTranscriptForBackfill = transcription.Transcript;
+                    if (string.IsNullOrWhiteSpace(resolvedTranscriptForBackfill) && !string.IsNullOrWhiteSpace(resolvedLinkJson))
+                    {
+                        resolvedTranscriptForBackfill = await FetchLinkJsonContentAsync(resolvedLinkJson);
+                    }
+
+                    var hasBackfillValues =
+                        !string.IsNullOrWhiteSpace(resolvedLinkJson) ||
+                        !string.IsNullOrWhiteSpace(resolvedLinkSrt) ||
+                        !string.IsNullOrWhiteSpace(resolvedLinkHtml) ||
+                        !string.IsNullOrWhiteSpace(resolvedLinkTxt) ||
+                        !string.IsNullOrWhiteSpace(resolvedLinkDocx) ||
+                        !string.IsNullOrWhiteSpace(resolvedLinkVerbatimDocx) ||
+                        !string.IsNullOrWhiteSpace(resolvedTranscriptForBackfill);
+
+                    if (hasBackfillValues)
+                    {
+                        var backfillUpdate = new UpdateTranscriptionDto
+                        {
+                            Title = transcription.Title,
+                            Description = transcription.Description,
+                            IsPublic = transcription.IsPublic,
+                            PublishedToWebCast = transcription.PublishedToWebCast,
+                            DateOfTranscription = transcription.DateOfTranscription,
+                            EventDate = transcription.EventDate,
+                            MediaFile = transcription.MediaFile,
+                            Language = transcription.Language,
+                            InputeFormat = transcription.InputeFormat,
+                            Status = transcription.Status,
+                            InputSource = transcription.InputSource,
+                            SourceReferenceId = transcription.SourceReferenceId,
+                            DocumentExtension = !string.IsNullOrWhiteSpace(staged?.DocumentExtension)
+                                ? staged.DocumentExtension
+                                : transcription.DocumentExtension,
+                            LinkJson = resolvedLinkJson,
+                            LinkSrt = resolvedLinkSrt,
+                            LinkHtml = resolvedLinkHtml,
+                            LinkToVideo = DeriveLinkToVideo(transcription.LinkToVideo, resolvedLinkJson, resolvedLinkHtml),
+                            LinkTxt = resolvedLinkTxt,
+                            LinkDocx = resolvedLinkDocx,
+                            LinkVerbatimDocx = resolvedLinkVerbatimDocx
+                        };
+
+                        await _transcriptionAppService.UpdateSystemAsync(transcription.Id, backfillUpdate);
+
+                        if (!string.IsNullOrWhiteSpace(resolvedTranscriptForBackfill) &&
+                            !string.Equals(transcription.Transcript ?? string.Empty, resolvedTranscriptForBackfill, StringComparison.Ordinal))
+                        {
+                            await _transcriptionAppService.SaveTranscriptAsync(transcription.SourceReferenceId, resolvedTranscriptForBackfill);
+                        }
+                    }
                 }
 
                 return;
@@ -1156,6 +1332,7 @@ public class TranscriptionController(
             }
 
             staged.Status = string.IsNullOrWhiteSpace(parsedStatus) ? staged.Status : parsedStatus;
+            staged.Percentage = parsedPercent ?? staged.Percentage;
             staged.LinkJson = string.IsNullOrWhiteSpace(linkJson) ? staged.LinkJson : linkJson;
             staged.LinkSrt = string.IsNullOrWhiteSpace(linkSrt) ? staged.LinkSrt : linkSrt;
             staged.LinkHtml = string.IsNullOrWhiteSpace(linkHtml) ? staged.LinkHtml : linkHtml;
@@ -2311,6 +2488,7 @@ public class TranscriptionController(
         public string LinkVerbatimDocx { get; set; }
         public string WipoUploadResponseRaw { get; set; }
         public string WipoStatusResponseRaw { get; set; }
+        public double? Percentage { get; set; }
         public DateTime LastUpdatedUtc { get; set; }
     }
 }

@@ -477,6 +477,13 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
           return;
         }
 
+        if (submissionState === 'completed') {
+          this.stopStatusPolling();
+          this.isTranscribing = false;
+          this.isTranscriptionCompleted = true;
+          return;
+        }
+
         if (submissionState === 'waiting') {
           return;
         }
@@ -521,8 +528,10 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
 
         const status = String(first.status ?? 'unknown').toLowerCase();
         this.updateTranscriptionStageFromStatus(status, true);
-        const percent = Number(first.percent ?? 0);
-        this.transcriptionPercent = Number.isFinite(percent) ? percent : 0;
+        const percent = Number(first.percent ?? first.percentage ?? first.progress ?? 0);
+        this.transcriptionPercent = Number.isFinite(percent)
+          ? Math.max(0, Math.min(100, percent))
+          : 0;
         this.transcribeStatus = `${this.t('Administration::Transcription:StatusLabel', 'Status')}: ${status} (${this.transcriptionPercent}%)`;
 
         if (first.transcript_results) {
@@ -604,7 +613,7 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
   private async pollQueuedSubmissionStatus(
     sourceReferenceId: string,
     language: string
-  ): Promise<'waiting' | 'ready-for-upstream' | 'failed'> {
+  ): Promise<'waiting' | 'ready-for-upstream' | 'completed' | 'failed'> {
     const url = `${this.transcribeSubmissionStatusEndpoint}?sourceReferenceId=${encodeURIComponent(sourceReferenceId)}`;
     const response = await fetch(url);
 
@@ -642,9 +651,12 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const queueStatus = String(payload?.status ?? 'queued').toLowerCase();
+    const queuePercentRaw = Number(payload?.percentage ?? payload?.percent ?? payload?.progress);
+    const queuePercent = Number.isFinite(queuePercentRaw)
+      ? Math.max(0, Math.min(100, queuePercentRaw))
+      : this.mapQueueStatusToProgress(queueStatus);
     this.updateTranscriptionStageFromStatus(queueStatus, false);
-    const queueProgress = this.mapQueueStatusToProgress(queueStatus);
-    this.transcriptionPercent = Math.max(this.transcriptionPercent, queueProgress);
+    this.transcriptionPercent = Math.max(this.transcriptionPercent, queuePercent);
     this.transcribeStatus = `${this.t('Administration::Transcription:StatusLabel', 'Status')}: ${queueStatus} (${this.transcriptionPercent}%)`;
 
     const linkJson = typeof payload?.linkJson === 'string' ? payload.linkJson : '';
@@ -675,6 +687,17 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
         'Transcription failed on remote service.'
       );
       return 'failed';
+    }
+
+    if (this.isCompletionStatus(queueStatus, this.transcriptionPercent)) {
+      this.isTranscriptionCompleted = true;
+      this.transcriptionStage = 'completed';
+      this.transcriptionPercent = 100;
+      this.transcribeStatus = this.t(
+        'Administration::Transcription:CompletedWithPercent',
+        `Transcription completed (${this.transcriptionPercent}%).`
+      );
+      return 'completed';
     }
 
     if (this.isSubmissionReadyForUpstreamPolling(queueStatus)) {
@@ -925,7 +948,7 @@ export class TranscribeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get canViewTranscription(): boolean {
-    return this.isTranscriptionCompleted && (!!this.transcriptionId || !!this.transcriptionReferenceId);
+    return this.transcriptionPercent >= 100 && !this.isFailureStatus((this.transcriptionStage ?? '').toLowerCase()) && (!!this.transcriptionId || !!this.transcriptionReferenceId);
   }
 
   get viewTranscriptionButtonClass(): string {

@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,6 +22,7 @@ public class AzureLanguageSummarizationService
     public async Task<string> SummarizeAsync(
         string transcript,
         string language = "en",
+        int sentenceCount = 8,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(transcript))
@@ -37,9 +37,11 @@ public class AzureLanguageSummarizationService
             transcript
         };
 
+        var requestedSentenceCount = Math.Clamp(sentenceCount, 1, 20);
+
         var options = new AbstractiveSummarizeOptions
         {
-            SentenceCount = 8,
+            SentenceCount = requestedSentenceCount,
 
             // Important for confidential institutional transcripts.
             DisableServiceLogs = true

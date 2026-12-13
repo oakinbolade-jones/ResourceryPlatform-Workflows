@@ -8,6 +8,7 @@ public interface IAzureLanguageSummarizationService
     Task<string> SummarizeAsync(
         string transcript,
         string language = "en",
+        int sentenceCount = 8,
         CancellationToken cancellationToken = default
     );
 }
