@@ -218,6 +218,19 @@ public class AzureOpenAIReportService : IReportGenerationService
                 break;
             }
 
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                var retryAfterHint = ResolveRetryAfterHint(response);
+                _logger.LogWarning(
+                    "Azure OpenAI report generation was rate-limited (429) on route {Route}. Returning fallback report. RetryAfter={RetryAfterHint}. Response={Response}",
+                    route.Uri,
+                    retryAfterHint,
+                    body
+                );
+
+                return BuildFallbackReportResult(input, transcript, retryAfterHint);
+            }
+
             if (response.StatusCode != HttpStatusCode.NotFound &&
                 response.StatusCode != HttpStatusCode.BadRequest)
             {
@@ -266,6 +279,123 @@ public class AzureOpenAIReportService : IReportGenerationService
             ReportHtml = content,
             ReportText = reportText,
         };
+    }
+
+    private static string ResolveRetryAfterHint(HttpResponseMessage response)
+    {
+        var retryAfterHeader = response.Headers.RetryAfter;
+        if (retryAfterHeader == null)
+        {
+            return "unknown";
+        }
+
+        if (retryAfterHeader.Delta.HasValue)
+        {
+            var seconds = Math.Max(1, (int)Math.Ceiling(retryAfterHeader.Delta.Value.TotalSeconds));
+            return $"{seconds}s";
+        }
+
+        if (retryAfterHeader.Date.HasValue)
+        {
+            var delta = retryAfterHeader.Date.Value - DateTimeOffset.UtcNow;
+            var seconds = Math.Max(1, (int)Math.Ceiling(delta.TotalSeconds));
+            return $"{seconds}s";
+        }
+
+        return "unknown";
+    }
+
+    private static GenerateReportResultDto BuildFallbackReportResult(
+        GenerateReportInputDto input,
+        string transcript,
+        string retryAfterHint)
+    {
+        var title = string.IsNullOrWhiteSpace(input.Title) ? "Transcription Report" : input.Title.Trim();
+        var reportType = string.IsNullOrWhiteSpace(input.ReportType) ? "Meeting Report" : input.ReportType.Trim();
+        var detailLevel = string.IsNullOrWhiteSpace(input.DetailLevel) ? "Detailed" : input.DetailLevel.Trim();
+        var language = string.IsNullOrWhiteSpace(input.Language) ? "en" : input.Language.Trim();
+        var instructionText = string.IsNullOrWhiteSpace(input.Prompt) ? "Create a professional meeting report." : input.Prompt.Trim();
+
+        var summary = BuildFallbackSummary(transcript, detailLevel);
+        var discussionPoints = BuildFallbackDiscussionPoints(transcript);
+        var retryLine = retryAfterHint == "unknown"
+            ? "The upstream AI service is temporarily rate-limited."
+            : $"The upstream AI service is temporarily rate-limited. Retry after approximately {retryAfterHint}.";
+
+        var html = new StringBuilder();
+        html.Append("<h2>").Append(WebUtility.HtmlEncode(title)).Append("</h2>");
+        html.Append("<p><strong>Report type:</strong> ").Append(WebUtility.HtmlEncode(reportType)).Append("</p>");
+        html.Append("<p><strong>Language:</strong> ").Append(WebUtility.HtmlEncode(language)).Append("</p>");
+        html.Append("<p><strong>Detail level:</strong> ").Append(WebUtility.HtmlEncode(detailLevel)).Append("</p>");
+        html.Append("<p><strong>Prompt instructions:</strong> ").Append(WebUtility.HtmlEncode(instructionText)).Append("</p>");
+        html.Append("<p><em>").Append(WebUtility.HtmlEncode(retryLine)).Append(" A deterministic fallback report has been generated from the available transcript text.</em></p>");
+
+        html.Append("<h3>Executive Summary</h3>");
+        html.Append("<p>").Append(WebUtility.HtmlEncode(summary)).Append("</p>");
+
+        html.Append("<h3>Key Discussion Points</h3>");
+        html.Append("<ul>");
+        foreach (var point in discussionPoints)
+        {
+            html.Append("<li>").Append(WebUtility.HtmlEncode(point)).Append("</li>");
+        }
+        html.Append("</ul>");
+
+        html.Append("<h3>Action Items</h3>");
+        html.Append("<table><thead><tr><th>Action</th><th>Owner</th><th>Due Date</th><th>Status</th></tr></thead><tbody>");
+        html.Append("<tr><td>[Capture from transcript review]</td><td>[TBD]</td><td>[TBD]</td><td>Open</td></tr>");
+        html.Append("</tbody></table>");
+
+        html.Append("<h3>Conclusion</h3>");
+        html.Append("<p>Complete this draft by rerunning AI generation when service limits clear, then validate details against the original transcript.</p>");
+
+        var reportHtml = html.ToString();
+        return new GenerateReportResultDto
+        {
+            ReportHtml = reportHtml,
+            ReportText = StripHtml(reportHtml),
+        };
+    }
+
+    private static string BuildFallbackSummary(string transcript, string detailLevel)
+    {
+        var normalized = (transcript ?? string.Empty).Trim();
+        if (normalized.Length == 0)
+        {
+            return "No transcript content was available for fallback summarization.";
+        }
+
+        var compact = System.Text.RegularExpressions.Regex.Replace(normalized, "\\s+", " ").Trim();
+        var maxLength = detailLevel.Equals("executive", StringComparison.OrdinalIgnoreCase) ? 700 : 1300;
+        if (compact.Length <= maxLength)
+        {
+            return compact;
+        }
+
+        return compact[..(maxLength - 3)].TrimEnd() + "...";
+    }
+
+    private static List<string> BuildFallbackDiscussionPoints(string transcript)
+    {
+        var points = new List<string>();
+        var lines = (transcript ?? string.Empty)
+            .Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(8);
+
+        foreach (var line in lines)
+        {
+            points.Add(line.Length > 220 ? line[..217].TrimEnd() + "..." : line);
+        }
+
+        if (points.Count == 0)
+        {
+            points.Add("No discussion points could be extracted from the transcript.");
+        }
+
+        return points;
     }
 
     private static string StripHtml(string html)

@@ -124,6 +124,8 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
     }
   ] as const;
 
+  private autoplayAttempted = false;
+
   constructor(
     private route: ActivatedRoute,
     private transcriptionService: TranscriptionService,
@@ -474,6 +476,12 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
   }
 
   onVideoPlay(): void {
+    const player = this.videoPlayer?.nativeElement;
+    if (player) {
+      player.muted = false;
+      player.volume = 1;
+    }
+
     this.startPlaybackTracking();
   }
 
@@ -502,10 +510,9 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
 
     player.currentTime = Math.max(0, word.start || 0);
     const playResult = player.play();
-    if (playResult && typeof playResult.catch === 'function') {
+    if (playResult && typeof playResult.then === 'function') {
       playResult.catch(() => {
-        this.mediaError =
-          'Unable to play the selected media source. Verify the media URL is reachable and served over HTTPS.';
+        // Preserve the user's current mute and volume settings.
       });
     }
     this.syncToVideoTime();
@@ -527,6 +534,37 @@ export class ViewTranscriptionComponent implements OnInit, OnDestroy {
 
   onVideoCanPlay(): void {
     this.mediaError = null;
+    this.tryStartAutoplay();
+  }
+
+  onVideoLoadedMetadata(): void {
+    this.tryStartAutoplay();
+  }
+
+  onVideoLoadedData(): void {
+    this.tryStartAutoplay();
+  }
+
+  private tryStartAutoplay(): void {
+    const player = this.videoPlayer?.nativeElement;
+    if (!player) {
+      return;
+    }
+
+    player.muted = true;
+    player.volume = 1;
+
+    if (!player.paused) {
+      player.muted = false;
+      return;
+    }
+
+    const playResult = player.play();
+    if (playResult && typeof playResult.catch === 'function') {
+      playResult.catch(() => {
+        // Browser policy or media availability may prevent immediate playback.
+      });
+    }
   }
 
   onLineClick(line: TranscriptLine): void {

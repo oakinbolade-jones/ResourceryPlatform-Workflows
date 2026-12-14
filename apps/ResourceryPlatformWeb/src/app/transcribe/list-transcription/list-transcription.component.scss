@@ -108,6 +108,11 @@
   }
 
   .transcription-table {
+    .checkbox-column {
+      width: 52px;
+      min-width: 52px;
+    }
+
     thead th {
       background: #eef9f2;
       color: #145a32;
@@ -163,6 +168,10 @@
 
   .pagination-footer {
     width: 100%;
+
+    .selection-summary {
+      min-width: 180px;
+    }
 
     .page-size-control {
       flex: 0 0 auto;

@@ -9,6 +9,7 @@ import { EditTranscriptionsComponent } from './edit-transcriptions/edit-transcri
 import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
 import { TranscriptionDistributionComponent } from './transcription-distribution/transcription-distribution.component';
 import { TranscriptionRoundUpComponent } from './transcription-roundup/transcription-roundup.component';
+import { TranscriptionReportingComponent } from './transcription-reporting/transcription-reporting.component';
 
 @NgModule({
   declarations: [
@@ -19,6 +20,7 @@ import { TranscriptionRoundUpComponent } from './transcription-roundup/transcrip
     TranscribeStatusComponent,
     TranscriptionDistributionComponent,
     TranscriptionRoundUpComponent,
+    TranscriptionReportingComponent,
   ],
   imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule, FormsModule],
 })

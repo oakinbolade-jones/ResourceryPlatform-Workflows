@@ -1,0 +1,199 @@
+<div class="container bg-white min-vh-50 p-5 border border-success rounded transcription-page">
+  <div class="page-title-header d-flex align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold fs-3 mb-1 text-emphasis">Transcription Reporting</h2>
+      <p class="mb-0 page-description text-emphasis">
+        Select order, combine transcript content, and generate a single report draft from multiple transcriptions.
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="goBackToList()">
+        <i class="fa fa-arrow-left me-2" aria-hidden="true"></i>
+        Back to list
+      </button>
+      <button type="button" class="btn btn-success rounded-5 px-4" (click)="openOrderPopup()" [disabled]="selectedCount === 0">
+        <i class="fa fa-sort-amount-asc me-2" aria-hidden="true"></i>
+        Set order
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="state-banner state-loading">Loading selected transcriptions...</div>
+  <div *ngIf="error" class="state-banner state-error">{{ error }}</div>
+
+  <div *ngIf="!loading && !error" class="transcription-details border-none rounded-0 px-0 py-0">
+    <div class="details-grid row g-3 mb-4">
+      <div class="col-12 col-md-4">
+        <div class="detail-item rounded-0">
+          <div class="detail-label">Selected items</div>
+          <div class="detail-value">{{ selectedCount }}</div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="detail-item rounded-0">
+          <div class="detail-label">Combined prompt size</div>
+          <div class="detail-value">{{ combinedTranscriptText.length }} chars</div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="detail-item rounded-0">
+          <div class="detail-label">Current order</div>
+          <div class="detail-value">Manual (popup controlled)</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="bottom-tabs-section mt-2">
+      <div class="tab-content-shell border border-success rounded-0 p-3">
+        <div class="row g-3 align-items-stretch">
+          <div class="col-12 col-xl-8 d-flex flex-column">
+            <label class="form-label fw-semibold mb-2">Report output</label>
+            <div class="report-editor-toolbar border border-success border-bottom-0 rounded-0 d-flex flex-wrap align-items-center gap-1 p-2">
+              <button type="button" class="btn btn-sm btn-outline-success" title="Bold" aria-label="Bold" (mousedown)="$event.preventDefault()" (click)="executeReportCommand('bold')">
+                <i class="fa fa-bold" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Italic" aria-label="Italic" (mousedown)="$event.preventDefault()" (click)="executeReportCommand('italic')">
+                <i class="fa fa-italic" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Underline" aria-label="Underline" (mousedown)="$event.preventDefault()" (click)="executeReportCommand('underline')">
+                <i class="fa fa-underline" aria-hidden="true"></i>
+              </button>
+              <span class="toolbar-divider" aria-hidden="true"></span>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Heading" aria-label="Heading" (mousedown)="$event.preventDefault()" (click)="formatReportBlock('h2')">H2</button>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Subheading" aria-label="Subheading" (mousedown)="$event.preventDefault()" (click)="formatReportBlock('h3')">H3</button>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Paragraph" aria-label="Paragraph" (mousedown)="$event.preventDefault()" (click)="formatReportBlock('p')">P</button>
+              <span class="toolbar-divider" aria-hidden="true"></span>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Bulleted list" aria-label="Bulleted list" (mousedown)="$event.preventDefault()" (click)="executeReportCommand('insertUnorderedList')">
+                <i class="fa fa-list-ul" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-success" title="Numbered list" aria-label="Numbered list" (mousedown)="$event.preventDefault()" (click)="executeReportCommand('insertOrderedList')">
+                <i class="fa fa-list-ol" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div
+              #reportEditor
+              class="report-editor form-control border border-success rounded-0 flex-grow-1"
+              contenteditable="true"
+              role="textbox"
+              aria-multiline="true"
+              spellcheck="true"
+              title="Drag the bottom-right corner to increase or decrease the report editor size"
+              [innerHTML]="reportEditorHtml"
+              (input)="onReportEditorInput($event)"></div>
+          </div>
+
+          <div class="col-12 col-xl-4 d-flex flex-column">
+            <label class="form-label fw-semibold mb-2">Report title</label>
+            <input type="text" class="form-control border border-success rounded-0 mb-3" [(ngModel)]="reportTitle" />
+
+            <div class="row g-2 mb-3">
+              <div class="col-12 col-sm-6">
+                <label class="form-label fw-semibold mb-1">Report type</label>
+                <select class="form-select border border-success rounded-0" [(ngModel)]="reportType">
+                  <option>Meeting Report</option>
+                  <option>Meeting Minutes</option>
+                  <option>Executive Brief</option>
+                  <option>Technical Report</option>
+                  <option>Policy Report</option>
+                  <option>Custom Report</option>
+                </select>
+              </div>
+              <div class="col-12 col-sm-6">
+                <label class="form-label fw-semibold mb-1">Detail level</label>
+                <select class="form-select border border-success rounded-0" [(ngModel)]="reportDetailLevel">
+                  <option>Executive</option>
+                  <option>Detailed</option>
+                  <option>Comprehensive</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="form-label fw-semibold mb-1">Report language</label>
+            <select class="form-select border border-success rounded-0 mb-3" [(ngModel)]="reportLanguage">
+              <option value="en">English</option>
+              <option value="fr">French</option>
+              <option value="pt">Portuguese</option>
+            </select>
+
+            <label class="form-label fw-semibold mb-1">Prompt / instructions</label>
+            <textarea
+              class="form-control border border-success rounded-0 mb-3 report-prompt-input"
+              [(ngModel)]="reportPrompt"
+              maxlength="12000"
+              placeholder="Add specific instructions, sections, tone, or facts to emphasize in the report..."></textarea>
+
+            <label class="form-label fw-semibold mb-2">Attach files for prompt context</label>
+            <input #reportFileInput type="file" class="d-none" multiple accept=".pdf,.docx,.txt,.md,.csv" (change)="onReportFilesSelected($event)" />
+            <button type="button" class="btn btn-outline-success rounded-5 w-100 d-inline-flex align-items-center justify-content-center gap-2" (click)="reportFileInput.click()">
+              <span class="add-file-plus-badge" aria-hidden="true">+</span>
+              <span>Add files</span>
+            </button>
+
+            <div class="small text-muted mt-2">
+              Add agendas, prior meeting reports, minutes, templates, or policy documents. Supported: PDF, DOCX, TXT, Markdown, CSV.
+            </div>
+            <div class="small text-muted mt-2" *ngIf="reportAttachments.length > 0">
+              {{ reportAttachments.length }} files attached
+            </div>
+
+            <div class="report-file-list mt-3" *ngIf="reportAttachments.length > 0">
+              <div class="report-file-item" *ngFor="let file of reportAttachments; let i = index">
+                <span>{{ file.name }}</span>
+                <button type="button" class="btn btn-sm btn-outline-success rounded-5" (click)="removeReportAttachment(i)">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="reportError" class="state-banner state-error mt-3 mb-0">{{ reportError }}</div>
+        <div *ngIf="reportStatus" class="state-banner state-loading mt-3 mb-0">{{ reportStatus }}</div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-success rounded-5 px-4" [disabled]="reportGenerating" (click)="generateReportDraft()">
+            <i class="fa fa-magic me-2" aria-hidden="true"></i>
+            {{ reportGenerating ? 'Generating...' : 'Generate report' }}
+          </button>
+          <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="downloadReport('docx')">
+            <i class="fa fa-file-word-o me-2" aria-hidden="true"></i>
+            Download Word
+          </button>
+          <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="downloadReport('pdf')">
+            <i class="fa fa-file-pdf-o me-2" aria-hidden="true"></i>
+            Download PDF
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<ng-template #orderSelectionModal let-modal>
+  <div class="modal-header border-0 pb-2">
+    <h4 class="modal-title fw-bold mb-0">Set processing order</h4>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body pt-2">
+    <p class="mb-3 text-muted">
+      Move items up or down. This order controls how transcriptions are merged before generating the report.
+    </p>
+
+    <div class="order-list">
+      <div class="order-item" *ngFor="let item of orderedTranscriptions; let i = index">
+        <div class="order-index">{{ i + 1 }}</div>
+        <div class="order-title">{{ item.title || 'Untitled transcription' }}</div>
+        <div class="order-actions d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-success" (click)="moveSelectionUp(i)" [disabled]="i === 0">
+            <i class="fa fa-arrow-up" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-success" (click)="moveSelectionDown(i)" [disabled]="i === orderedTranscriptions.length - 1">
+            <i class="fa fa-arrow-down" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer border-0 pt-2">
+    <button type="button" class="btn btn-outline-success" (click)="modal.dismiss()">Cancel</button>
+    <button type="button" class="btn btn-success" (click)="applyOrder(modal)">Apply order</button>
+  </div>
+</ng-template>

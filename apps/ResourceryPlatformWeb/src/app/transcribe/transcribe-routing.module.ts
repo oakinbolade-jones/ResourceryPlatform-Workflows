@@ -9,6 +9,7 @@ import { ViewTranscriptionComponent } from './view-transcription/view-transcript
 import { TranscribeStatusComponent } from './transcribe-status/transcribe-status.component';
 import { TranscriptionDistributionComponent } from './transcription-distribution/transcription-distribution.component';
 import { TranscriptionRoundUpComponent } from './transcription-roundup/transcription-roundup.component';
+import { TranscriptionReportingComponent } from './transcription-reporting/transcription-reporting.component';
 
 const routes: Routes = [
   {
@@ -85,6 +86,15 @@ const routes: Routes = [
     data: {
       layout: eLayoutType.application,
       title: 'Administration::Transcription:RoundUpPageTitle',
+    },
+  },
+  {
+    path: 'transcription-reporting',
+    component: TranscriptionReportingComponent,
+    canActivate: [authGuard, permissionGuard],
+    data: {
+      layout: eLayoutType.application,
+      title: 'Administration::Transcription:ReportGeneration',
     },
   },
 ];

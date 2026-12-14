@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/c
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { ConfigStateService, LocalizationService, PermissionService } from '@abp/ng.core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { Router } from '@angular/router';
 import { TranscriptionDto, TranscriptionService, TranscriptionDistributionDto, TranscriptionDistributionService } from '../../proxy/workflow/transcriptions';
 @Component({
   selector: 'app-list-transcription',
@@ -40,6 +41,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
   recipientSearch = '';
   recipientDraft = '';
   selectedRecipientEmails = new Set<string>();
+  selectedTranscriptionIds = new Set<string>();
   totalCount = 0;
   page = 1;
   pageSize = 50;
@@ -59,7 +61,8 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
     private permissionService: PermissionService,
     private localizationService: LocalizationService,
     private modalService: NgbModal,
-    private distributionService: TranscriptionDistributionService
+    private distributionService: TranscriptionDistributionService,
+    private router: Router
   ) {
     this.actionLabel = this.t('Administration::Transcription:ActionLabel', 'Action');
     this.untitledTranscriptionLabel = this.t('Administration::Transcription:UntitledTranscription', 'Untitled transcription');
@@ -163,6 +166,9 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
     this.transcriptionService.delete(itemId).subscribe({
       next: () => {
         this.transcriptions = this.transcriptions.filter(x => x.id !== item.id);
+        if (item.id) {
+          this.selectedTranscriptionIds.delete(item.id);
+        }
         this.deletingId = null;
         this.pendingDeleteItem = null;
         this.deleteConfirmationTitle = '';
@@ -233,6 +239,79 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
 
   selectedRecipientCount(): number {
     return this.selectedDistributionIds.size + this.selectedRecipientEmails.size;
+  }
+
+  get selectedTranscriptionCount(): number {
+    return this.selectedTranscriptionIds.size;
+  }
+
+  get areAllVisibleTranscriptionsSelected(): boolean {
+    const visibleIds = this.filteredTranscriptions
+      .map(item => item.id)
+      .filter((id): id is string => !!id);
+
+    return visibleIds.length > 0 && visibleIds.every(id => this.selectedTranscriptionIds.has(id));
+  }
+
+  get isVisibleSelectionIndeterminate(): boolean {
+    const visibleIds = this.filteredTranscriptions
+      .map(item => item.id)
+      .filter((id): id is string => !!id);
+
+    if (visibleIds.length === 0) {
+      return false;
+    }
+
+    const selectedVisibleCount = visibleIds.filter(id => this.selectedTranscriptionIds.has(id)).length;
+    return selectedVisibleCount > 0 && selectedVisibleCount < visibleIds.length;
+  }
+
+  toggleAllVisibleTranscriptions(checked: boolean): void {
+    const visibleIds = this.filteredTranscriptions
+      .map(item => item.id)
+      .filter((id): id is string => !!id);
+
+    if (checked) {
+      visibleIds.forEach(id => this.selectedTranscriptionIds.add(id));
+      return;
+    }
+
+    visibleIds.forEach(id => this.selectedTranscriptionIds.delete(id));
+  }
+
+  toggleTranscriptionSelection(item: TranscriptionDto, checked: boolean): void {
+    const id = item?.id;
+    if (!id) {
+      return;
+    }
+
+    if (checked) {
+      this.selectedTranscriptionIds.add(id);
+      return;
+    }
+
+    this.selectedTranscriptionIds.delete(id);
+  }
+
+  isTranscriptionSelected(item: TranscriptionDto): boolean {
+    const id = item?.id;
+    return !!id && this.selectedTranscriptionIds.has(id);
+  }
+
+  clearSelectedTranscriptions(): void {
+    this.selectedTranscriptionIds.clear();
+  }
+
+  openBulkReporting(): void {
+    const selectedIds = Array.from(this.selectedTranscriptionIds.values());
+    if (selectedIds.length === 0) {
+      return;
+    }
+
+    void this.router.navigate(['/transcribe/transcription-reporting'], {
+      queryParams: { ids: selectedIds.join(',') },
+      state: { selectedIds },
+    });
   }
 
   canViewTranscription(item: TranscriptionDto): boolean {

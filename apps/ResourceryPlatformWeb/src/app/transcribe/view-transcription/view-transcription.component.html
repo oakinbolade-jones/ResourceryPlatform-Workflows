@@ -43,18 +43,25 @@
     <section class="player-transcript-layout mt-4">
       <article class="player-panel border border-success rounded-0 p-3">
         <h4 class="fs-6 fw-bold mb-3">{{ transcription.title || 'Untitled transcription' }}</h4>
-        <video
-          #videoPlayer
-          class="transcription-video"
-          [src]="mediaUrl || null"
-          controls
-          preload="metadata"
-          (play)="onVideoPlay()"
-          (pause)="onVideoPause()"
-          (seeked)="onVideoSeeked()"
-          (error)="onVideoError()"
-          (canplay)="onVideoCanPlay()"
-        ></video>
+        <div class="video-viewer-wrap">
+          <video
+            #videoPlayer
+            class="transcription-video"
+            [src]="mediaUrl || null"
+            [muted]="true"
+            [autoplay]="true"
+            controls
+            muted
+            autoplay
+            playsinline
+            preload="auto"
+            (loadedmetadata)="onVideoLoadedMetadata()"
+            (loadeddata)="onVideoLoadedData()"
+          ></video>
+          <div class="video-brand-overlay" aria-hidden="true">
+            <img src="assets/images/logo/ecw-smartserve-logo.png" alt="" />
+          </div>
+        </div>
         <p class="fs-6 fw-semibold text-muted mt-3 mb-0">{{ transcription.dateOfTranscription | date: 'long' }}</p>
 
         <div *ngIf="mediaError" class="state-banner state-error mt-3 mb-0">{{ mediaError }}</div>

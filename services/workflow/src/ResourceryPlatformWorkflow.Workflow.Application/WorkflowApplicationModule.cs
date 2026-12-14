@@ -124,12 +124,6 @@ public class WorkflowApplicationModule : AbpModule
         context.Services.AddHttpClient<IReportGenerationService, AzureOpenAIReportService>((_, client) =>
         {
             client.Timeout = TimeSpan.FromMinutes(20);
-        })
-        .AddStandardResilienceHandler(options =>
-        {
-            options.AttemptTimeout.Timeout = TimeSpan.FromMinutes(10);
-            options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(21);
-            options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(20);
         });
 
         context.Services.AddHttpClient<ITranslationService, AzureTranslatorService>((_, client) =>

@@ -27,10 +27,20 @@
         {{ 'Administration::Transcription:DistributionListLabel' | abpLocalization }}
       </a>
 
-      <a class="btn btn-success rounded-5 px-4" routerLink="/transcribe/round-up">
+      <a *ngIf="canAccessDistributionList" class="btn btn-success rounded-5 px-4" routerLink="/transcribe/round-up">
         <i class="fa fa-envelope me-2" aria-hidden="true"></i>
         Round-Up
       </a>
+
+      <button
+        type="button"
+        class="btn btn-outline-success rounded-5 px-4 ms-2"
+        [disabled]="selectedTranscriptionCount === 0"
+        (click)="openBulkReporting()"
+      >
+        <i class="fa fa-files-o me-2" aria-hidden="true"></i>
+        Transcription Reporting
+      </button>
     </div>
   </div>
 
@@ -93,6 +103,16 @@
     <table class="table table-hover align-middle mb-0 transcription-table">
       <thead>
         <tr>
+          <th class="text-center checkbox-column">
+            <input
+              type="checkbox"
+              class="form-check-input border-success"
+              [checked]="areAllVisibleTranscriptionsSelected"
+              [indeterminate]="isVisibleSelectionIndeterminate"
+              (change)="toggleAllVisibleTranscriptions($any($event.target).checked)"
+              aria-label="Select all transcriptions in this list"
+            />
+          </th>
           <th class="text-center">#</th>
           <th>{{ 'Administration::Transcription:TitleLabel' | abpLocalization }}</th>
           <th>{{ 'Administration::Transcription:LanguageLabel' | abpLocalization }}</th>
@@ -103,6 +123,16 @@
       </thead>
       <tbody>
         <tr *ngFor="let item of filteredTranscriptions; let rowIndex = index">
+          <td class="text-center checkbox-column">
+            <input
+              *ngIf="item.id"
+              type="checkbox"
+              class="form-check-input border-success"
+              [checked]="isTranscriptionSelected(item)"
+              (change)="toggleTranscriptionSelection(item, $any($event.target).checked)"
+              [attr.aria-label]="'Select transcription ' + (item.title || untitledTranscriptionLabel)"
+            />
+          </td>
           <td class="text-center fw-semibold">{{ firstResultNumber + rowIndex }}</td>
           <td class="fw-semibold">
             {{ item.title || untitledTranscriptionLabel }}
@@ -173,6 +203,18 @@
 
   <div *ngIf="!loading && !error && filteredTranscriptions.length > 0"
     class="pagination-footer d-flex flex-wrap justify-content-between align-items-center gap-3 mt-5">
+    <div class="selection-summary d-flex align-items-center gap-2">
+      <span class="small fw-semibold text-success">{{ selectedTranscriptionCount }} selected</span>
+      <button
+        *ngIf="selectedTranscriptionCount > 0"
+        type="button"
+        class="btn btn-sm btn-outline-success rounded-5 px-3"
+        (click)="clearSelectedTranscriptions()"
+      >
+        Clear selection
+      </button>
+    </div>
+
     <div class="page-size-control d-flex align-items-center gap-2">
       <label for="pageSize" class="form-label mb-0 fw-semibold text-nowrap"
         [title]="'Administration::Transcription:RowsPerPageHint' | abpLocalization">
