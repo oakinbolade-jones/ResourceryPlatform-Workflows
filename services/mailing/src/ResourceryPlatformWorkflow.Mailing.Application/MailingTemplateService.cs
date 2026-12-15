@@ -21,7 +21,8 @@ public class MailingTemplateService : IMailingTemplateService
             ["ForgotPassword"] = "TEMPLATE_MAIL_FORGOTPASSWORD.html",
             ["TranscriptionStarted"] = "TEMPLATE_MAIL_TRANSCRIPTIONSTARTED.html",
             ["TranscriptionCompleted"] = "TEMPLATE_MAIL_TRANSCRIPTIONCOMPLETED.html",
-            ["TranscriptionRoundUp"] = "TEMPLATE_MAIL_TRANSCRIPTIONROUNDUP.html"
+            ["TranscriptionRoundUp"] = "TEMPLATE_MAIL_TRANSCRIPTIONROUNDUP.html",
+            ["ChangePassword"] = "TEMPLATE_MAIL_CHANGEPASSWORD.html"
         };
 
     public string Render(string templateName, IReadOnlyDictionary<string, string> model)

@@ -248,6 +248,20 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
             }
 
             StatusMessage = "Password changed successfully.";
+            if (!string.IsNullOrWhiteSpace(user.Email))
+            {
+                await _eventBus.PublishAsync(new MailRequestedEto
+                {
+                    Recipient = user.Email,
+                    TemplateName = "ChangePassword",
+                    Subject = "Your SmartServe password was changed",
+                    Model = new Dictionary<string, string>
+                    {
+                        ["displayName"] = user.Name ?? user.UserName ?? user.Email
+                    }
+                });
+            }
+
             return RedirectToPage(new { returnUrl = SafeReturnUrl, tab = Tab });
         }
 

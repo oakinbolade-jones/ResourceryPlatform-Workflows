@@ -107,6 +107,21 @@ public class ExternalProfileSynchronizationMiddleware(
             if (hasChanges)
             {
                 await userManager.UpdateAsync(user);
+
+                if (!string.IsNullOrWhiteSpace(user.Email))
+                {
+                    await _eventBus.PublishAsync(new MailRequestedEto
+                    {
+                        Recipient = user.Email,
+                        TemplateName = "ManageProfile",
+                        Subject = "Your SmartServe profile was updated",
+                        Model = new Dictionary<string, string>
+                        {
+                            ["displayName"] = user.Name ?? user.UserName ?? user.Email
+                        }
+                    });
+                }
+
                 _logger.LogInformation(
                     "External profile synchronized for user {UserId}. NameUpdated: {NameUpdated}, SurnameUpdated: {SurnameUpdated}",
                     userId,

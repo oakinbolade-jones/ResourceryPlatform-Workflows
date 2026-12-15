@@ -8,5 +8,5 @@ public class MicrosoftGraphMailOptions
     public string ClientId { get; set; } = string.Empty;
     public string ClientSecret { get; set; } = string.Empty;
     public string SenderAddress { get; set; } = string.Empty;
-    public bool SaveToSentItems { get; set; } = true;
+    public bool SaveToSentItems { get; set; } = false;
 }

@@ -17,6 +17,7 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
     {
         private readonly IDistributedEventBus _eventBus;
         private readonly TranscriptionPermissionGrantService _permissionGrantService;
+        private readonly IdentityUserManager _identityUserManager;
 
         public LoginModel(
             IAuthenticationSchemeProvider schemeProvider,
@@ -25,7 +26,8 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
             IdentityDynamicClaimsPrincipalContributorCache claimsPrincipalContributorCache,
             IWebHostEnvironment webHostEnvironment,
             IDistributedEventBus eventBus,
-            TranscriptionPermissionGrantService permissionGrantService
+            TranscriptionPermissionGrantService permissionGrantService,
+            IdentityUserManager identityUserManager
         ) : base(
             schemeProvider,
             accountOptions,
@@ -36,6 +38,7 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
         {
             _eventBus = eventBus;
             _permissionGrantService = permissionGrantService;
+            _identityUserManager = identityUserManager;
         }
 
         public override async Task<IActionResult> OnPostAsync(string? returnUrl = null)
@@ -49,19 +52,22 @@ namespace ResourceryPlatformWorkflow.AuthServer.Pages.Account
                 {
                     await _permissionGrantService.GrantMissingAsync(userName);
 
-                    if (HttpContext.Session.GetString("SmartServe.LoginMailSent") != "1")
+                    var user = await _identityUserManager.FindByNameAsync(userName)
+                        ?? await _identityUserManager.FindByEmailAsync(userName);
+                    var recipientEmail = user?.Email?.Trim();
+
+                    if (!string.IsNullOrWhiteSpace(recipientEmail))
                     {
                         await _eventBus.PublishAsync(new MailRequestedEto
                         {
-                            Recipient = userName,
+                            Recipient = recipientEmail,
                             TemplateName = "Login",
                             Subject = "Login notification",
                             Model = new Dictionary<string, string>
                             {
-                                ["displayName"] = userName
+                                ["displayName"] = user?.Name ?? user?.UserName ?? recipientEmail
                             }
                         });
-                        HttpContext.Session.SetString("SmartServe.LoginMailSent", "1");
                     }
                 }
             }

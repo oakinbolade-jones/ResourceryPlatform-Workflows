@@ -91,7 +91,7 @@ public class MicrosoftGraphMailDeliveryService
                         new Microsoft.Graph.Users.Item.SendMail.SendMailPostRequestBody
                         {
                             Message = message,
-                            SaveToSentItems = _options.SaveToSentItems
+                            SaveToSentItems = false
                         },
                         cancellationToken: cancellationToken);
 
