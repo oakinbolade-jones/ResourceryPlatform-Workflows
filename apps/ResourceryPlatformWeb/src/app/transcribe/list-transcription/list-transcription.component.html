@@ -1,53 +1,64 @@
 <div class="container bg-white min-vh-50 p-5 border border-success rounded transcription-page">
   <div class="page-title-header d-flex align-items-center justify-content-between gap-3 mb-5">
-    <h2 class="fw-bold fs-3 mb-0 text-emphasis">{{ 'Administration::ECOWASS2Title' | abpLocalization }}</h2>
-    <img src="assets/images/logo/wipo-logo.png" alt="Powered by WIPO Speech-to-Text" class="wipo-logo" />
+    <h2 class="fw-bold fs-3 mb-0 text-emphasis">{{ 'Administration::Transcription:ListUiPageTitle' | abpLocalization }}</h2>
+    <img src="assets/images/logo/wipo-logo.png" [alt]="{ key: 'Administration::Transcription:ListPageWipoLogoAlt', defaultValue: 'Powered by WIPO Speech-to-Text' } | abpLocalization" class="wipo-logo" />
   </div>
 
   <div class="list-header d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
     <div class="list-header-content">
-      <h3 class="fw-bold fs-5 mb-2">{{ 'Administration::Transcription:TranscriptionsLabel' | abpLocalization }}</h3>
+      <h3 class="fw-bold fs-5 mb-2">{{ 'Administration::Transcription:ListUiTranscriptionsLabel' | abpLocalization }}</h3>
       <p class="mb-0 page-description text-emphasis">
-        {{ 'Administration::Transcription:ListDescriptionLabel' | abpLocalization }}
+        {{ 'Administration::Transcription:ListUiDescriptionLabel' | abpLocalization }}
       </p>
     </div>
     <div class="list-header-action">
       <a *ngIf="!hasTranscriptionCreatePermission" class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe">
         <i class="fa fa-paper-plane me-2" aria-hidden="true"></i>
-        {{ 'Administration::Transcription:RequestLabel' | abpLocalization }}
+        {{ 'Administration::Transcription:ListUiRequestLabel' | abpLocalization }}
       </a>
 
       <a *ngIf="hasTranscriptionCreatePermission" class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe">
         <i class="fa fa-plus me-2" aria-hidden="true"></i>
-        {{ 'Administration::Transcription:NewLabel' | abpLocalization }}
+        {{ 'Administration::Transcription:ListUiNewLabel' | abpLocalization }}
       </a>
 
       <a *ngIf="canAccessDistributionList" class="btn btn-success rounded-5 px-4 me-2" routerLink="/transcribe/distribution">
         <i class="fa fa-share-alt me-2" aria-hidden="true"></i>
-        {{ 'Administration::Transcription:DistributionListLabel' | abpLocalization }}
+        {{ 'Administration::Transcription:ListUiDistributionListLabel' | abpLocalization }}
       </a>
 
       <a *ngIf="canAccessDistributionList" class="btn btn-success rounded-5 px-4" routerLink="/transcribe/round-up">
         <i class="fa fa-envelope me-2" aria-hidden="true"></i>
-        Round-Up
+        {{ { key: 'Administration::Transcription:ListPageRoundUp', defaultValue: 'Round-Up' } | abpLocalization }}
       </a>
 
       <button
+        *ngIf="canAccessReporting"
         type="button"
         class="btn btn-outline-success rounded-5 px-4 ms-2"
-        [disabled]="selectedTranscriptionCount === 0"
+        [attr.aria-describedby]="reportingSelectionRequired ? 'reportingSelectionHint' : null"
         (click)="openBulkReporting()"
       >
         <i class="fa fa-files-o me-2" aria-hidden="true"></i>
-        Transcription Reporting
+        {{ { key: 'Administration::Transcription:ListPageReporting', defaultValue: 'Transcription Reporting' } | abpLocalization }}
+      </button>
+      <button *ngIf="canAccessReporting" type="button" class="btn btn-link text-success px-2"
+        [attr.aria-label]="{ key: 'Administration::Transcription:ListPageReportingHelpLabel', defaultValue: 'Transcription reporting help' } | abpLocalization"
+        [ngbTooltip]="{ key: 'Administration::Transcription:ListPageReportingHelp', defaultValue: 'Select transcriptions using the checkboxes, then click Transcription Reporting and set their order.' } | abpLocalization"
+        #reportingHelp="ngbTooltip" triggers="hover focus" (click)="reportingHelp.open()" container="body">
+        <i class="fa fa-question-circle" aria-hidden="true"></i>
       </button>
     </div>
   </div>
 
+  <div *ngIf="canAccessReporting && reportingSelectionRequired" id="reportingSelectionHint"
+    class="alert alert-info" role="alert">
+    {{ { key: 'Administration::Transcription:ListPageReportingSelectionRequired', defaultValue: 'Select at least one transcription using the checkboxes before opening Transcription Reporting.' } | abpLocalization }}
+  </div>
+
   <div *ngIf="loading" class="state-banner state-loading ss-loading-state">
-    <div class="fw-bold">{{ 'Administration::Transcription:LoadingLabel' | abpLocalization }}</div>
-    <!-- <div class="small mt-1">Loading transcriptions...</div> -->
-    <div class="ss-loading-progress mt-2" role="progressbar" aria-label="Loading transcriptions">
+    <div class="fw-bold">{{ 'Administration::Transcription:ListUiLoadingLabel' | abpLocalization }}</div>
+    <div class="ss-loading-progress mt-2" role="progressbar" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageLoading', defaultValue: 'Loading transcriptions...' } | abpLocalization">
       <div class="progress rounded-0" style="height: 0.7rem">
         <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 100%"></div>
       </div>
@@ -57,34 +68,34 @@
 
   <div *ngIf="!loading && !error && transcriptions.length === 0 && totalCount === 0"
     class="state-banner state-empty">
-    {{ 'Administration::Transcription:EmptyLabel' | abpLocalization }}
+    {{ 'Administration::Transcription:ListUiEmptyLabel' | abpLocalization }}
   </div>
 
   <div *ngIf="!loading && !error" class="filter-panel border-none rounded-0 p-0 mb-3">
     <div class="row g-3 align-items-end">
       <div class="col-12 col-md-3">
         <label for="searchTitle" class="form-label fw-semibold mb-1">{{
-          'Administration::Transcription:SearchByTitleLabel' |
+          'Administration::Transcription:ListUiSearchByTitleLabel' |
           abpLocalization }}</label>
         <input id="searchTitle" type="text" class="form-control border border-success rounded-0" [value]="searchTitle"
           (input)="onTitleSearch(($any($event.target).value ?? '').toString())"
-          [placeholder]="'Administration::Transcription:TitlePlaceHolder' | abpLocalization" />
+          [placeholder]="'Administration::Transcription:ListUiTitlePlaceholder' | abpLocalization" />
       </div>
       <div class="col-12 col-md-3">
-        <label for="searchDateFrom" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:DateFromLabel' | abpLocalization }}</label>
+        <label for="searchDateFrom" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:ListUiDateFromLabel' | abpLocalization }}</label>
         <input id="searchDateFrom" type="date" class="form-control border border-success rounded-0"
           [value]="searchDateFrom"
           (input)="onDateFromSearch(($any($event.target).value ?? '').toString())" />
       </div>
       <div class="col-12 col-md-3">
-        <label for="searchDateTo" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:DateToLabel' | abpLocalization }}</label>
+        <label for="searchDateTo" class="form-label fw-semibold mb-1">  {{ 'Administration::Transcription:ListUiDateToLabel' | abpLocalization }}</label>
         <input id="searchDateTo" type="date" class="form-control border border-success rounded-0"
           [value]="searchDateTo" [attr.min]="searchDateFrom || null"
           (input)="onDateToSearch(($any($event.target).value ?? '').toString())" />
       </div>
       <div class="col-12 col-md-3 d-grid d-md-flex justify-content-md-end">
         <button type="button" class="btn btn-outline-success rounded-5 px-4" (click)="clearFilters()">
-          {{ 'Administration::Transcription:ClearFilterLabel' | abpLocalization }}
+          {{ 'Administration::Transcription:ListUiClearFilterLabel' | abpLocalization }}
         </button>
       </div>
     </div>
@@ -92,12 +103,12 @@
 
   <div *ngIf="!loading && !error && transcriptions.length > 0 && filteredTranscriptions.length === 0"
     class="state-banner state-empty">
-    {{ 'Administration::Transcription:NoMatchLabel' | abpLocalization }}
+    {{ 'Administration::Transcription:ListUiNoMatchLabel' | abpLocalization }}
   </div>
 
   <div *ngIf="!loading && !error && filteredTranscriptions.length > 0" class="table-shell border-none rounded-0"
     [attr.aria-busy]="tableLoading">
-    <div *ngIf="tableLoading" class="progress rounded-0" style="height: 0.35rem" role="progressbar" aria-label="Loading transcriptions">
+    <div *ngIf="tableLoading" class="progress rounded-0" style="height: 0.35rem" role="progressbar" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageLoading', defaultValue: 'Loading transcriptions...' } | abpLocalization">
       <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 100%"></div>
     </div>
     <table class="table table-hover align-middle mb-0 transcription-table">
@@ -110,15 +121,15 @@
               [checked]="areAllVisibleTranscriptionsSelected"
               [indeterminate]="isVisibleSelectionIndeterminate"
               (change)="toggleAllVisibleTranscriptions($any($event.target).checked)"
-              aria-label="Select all transcriptions in this list"
+              [attr.aria-label]="{ key: 'Administration::Transcription:ListPageSelectAll', defaultValue: 'Select all transcriptions in this list' } | abpLocalization"
             />
           </th>
           <th class="text-center">#</th>
-          <th>{{ 'Administration::Transcription:TitleLabel' | abpLocalization }}</th>
-          <th>{{ 'Administration::Transcription:LanguageLabel' | abpLocalization }}</th>
-          <th>{{ 'Administration::Transcription:StatusLabel' | abpLocalization }}</th>
-          <th>{{ 'Administration::Transcription:EventDateLabel' | abpLocalization }}</th>
-          <th class="text-center">{{ 'Administration::Transcription:ActionHeaderLabel' | abpLocalization }}</th>
+          <th>{{ 'Administration::Transcription:ListUiTitleLabel' | abpLocalization }}</th>
+          <th>{{ 'Administration::Transcription:ListUiLanguageLabel' | abpLocalization }}</th>
+          <th>{{ 'Administration::Transcription:ListUiStatusLabel' | abpLocalization }}</th>
+          <th>{{ 'Administration::Transcription:ListUiEventDateLabel' | abpLocalization }}</th>
+          <th class="text-center">{{ 'Administration::Transcription:ListUiActionLabel' | abpLocalization }}</th>
         </tr>
       </thead>
       <tbody>
@@ -130,47 +141,47 @@
               class="form-check-input border-success"
               [checked]="isTranscriptionSelected(item)"
               (change)="toggleTranscriptionSelection(item, $any($event.target).checked)"
-              [attr.aria-label]="'Select transcription ' + (item.title || untitledTranscriptionLabel)"
+              [attr.aria-label]="{ key: 'Administration::Transcription:ListPageSelectTranscription', defaultValue: 'Select transcription ' + (item.title || untitledTranscriptionLabel) } | abpLocalization: (item.title || untitledTranscriptionLabel)"
             />
           </td>
           <td class="text-center fw-semibold">{{ firstResultNumber + rowIndex }}</td>
           <td class="fw-semibold">
             {{ item.title || untitledTranscriptionLabel }}
           </td>
-          <td>{{ item.language || 'N/A' }}</td>
+          <td>{{ item.language || ({ key: 'Administration::Transcription:ListPageNotAvailable', defaultValue: 'N/A' } | abpLocalization) }}</td>
           <td>
-            <span class="status-pill me-2">{{ item.status || 'N/A' }}</span>
+            <span class="status-pill me-2">{{ item.status || ({ key: 'Administration::Transcription:ListPageNotAvailable', defaultValue: 'N/A' } | abpLocalization) }}</span>
             <a *ngIf="item.sourceReferenceId && isActiveStatus(item.status)"
               [routerLink]="['/transcribe/transcribe-status', item.sourceReferenceId]"
               class="btn btn-sm btn-outline-success rounded-1">
               <i class="fa fa-tasks me-1" aria-hidden="true"></i>
-              {{ 'Administration::Transcription:StatusLabel' | abpLocalization }}
+              {{ 'Administration::Transcription:ListUiStatusLabel' | abpLocalization }}
             </a>
           </td>
           <td>{{ item.dateOfTranscription | date: 'short' }}</td>
           <td class="text-center">
             <div ngbDropdown class="d-inline-block actions-dropdown">
               <button class="btn btn-sm " ngbDropdownToggle type="button"
-                [attr.aria-label]="'Administration::Actions' | abpLocalization"
-                [title]="'Administration::Actions' | abpLocalization">
+                [attr.aria-label]="'Administration::Transcription:ListUiActionsLabel' | abpLocalization"
+                [title]="'Administration::Transcription:ListUiActionsLabel' | abpLocalization">
                 <i class="fa fa-ellipsis-v" aria-hidden="true"></i>
               </button>
               <div ngbDropdownMenu class="dropdown-menu dropdown-menu-end">
                 <button *ngIf="canViewTranscription(item)" ngbDropdownItem type="button"
                   class="d-flex align-items-center py-2" [routerLink]="['/transcribe/view', item.id]">
                   <i class="fa fa-eye me-3" aria-hidden="true"></i>
-                  {{ 'Administration::Transcription:ViewLabel' | abpLocalization }}
+                  {{ 'Administration::Transcription:ListUiViewLabel' | abpLocalization }}
                 </button>
                 <button *ngIf="canEditTranscription(item)" ngbDropdownItem type="button"
                   class="d-flex align-items-center py-2" [routerLink]="['/transcribe/edit', item.id]">
                   <i class="fa fa-pencil me-3" aria-hidden="true"></i>
-                  {{ 'Administration::Transcription:EditLabel' | abpLocalization }}
+                  {{ 'Administration::Transcription:ListUiEditLabel' | abpLocalization }}
                 </button>
                 <button *ngIf="canDeleteTranscription(item)" ngbDropdownItem type="button"
                   class="d-flex align-items-center  py-2" (click)="deleteTranscription(item)"
                   [disabled]="deletingId === item.id">
                   <i class="fa fa-trash me-3" aria-hidden="true"></i>
-                  {{ deletingId === item.id ? ('Administration::Transcription:DeleteConfirmationDeletingLabel' | abpLocalization) : ('Administration::Transcription:DeleteLabel' | abpLocalization) }}
+                  {{ deletingId === item.id ? ('Administration::Transcription:ListUiDeletingLabel' | abpLocalization) : ('Administration::Transcription:ListUiDeleteLabel' | abpLocalization) }}
                 </button>
                 <!-- <button ngbDropdownItem type="button" class="d-flex align-items-center py-2" (click)="openShareModal(item)">
                   <i class="fa fa-share-alt me-3" aria-hidden="true"></i>
@@ -184,7 +195,7 @@
                   class="d-flex align-items-center py-2"
                 >
                   <i class="fa fa-ban me-3" aria-hidden="true"></i>
-                  {{ 'Administration::Transcription:UnauthorizedActionsLabel' | abpLocalization }}
+                  {{ 'Administration::Transcription:ListUiUnauthorizedActionsLabel' | abpLocalization }}
                 </button>
               </div>
             </div>
@@ -197,55 +208,55 @@
       <div class="progress flex-grow-1 rounded-0" style="height: 0.45rem" aria-hidden="true">
         <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 100%"></div>
       </div>
-      <span class="small fw-semibold text-success text-nowrap">Loading transcriptions...</span>
+      <span class="small fw-semibold text-success text-nowrap">{{ { key: 'Administration::Transcription:ListPageLoading', defaultValue: 'Loading transcriptions...' } | abpLocalization }}</span>
     </div>
   </div>
 
   <div *ngIf="!loading && !error && filteredTranscriptions.length > 0"
     class="pagination-footer d-flex flex-wrap justify-content-between align-items-center gap-3 mt-5">
     <div class="selection-summary d-flex align-items-center gap-2">
-      <span class="small fw-semibold text-success">{{ selectedTranscriptionCount }} selected</span>
+      <span class="small fw-semibold text-success">{{ { key: 'Administration::Transcription:ListPageSelectedCount', defaultValue: selectedTranscriptionCount + ' selected' } | abpLocalization: selectedTranscriptionCount.toString() }}</span>
       <button
         *ngIf="selectedTranscriptionCount > 0"
         type="button"
         class="btn btn-sm btn-outline-success rounded-5 px-3"
         (click)="clearSelectedTranscriptions()"
       >
-        Clear selection
+        {{ { key: 'Administration::Transcription:ListPageClearSelection', defaultValue: 'Clear selection' } | abpLocalization }}
       </button>
     </div>
 
     <div class="page-size-control d-flex align-items-center gap-2">
       <label for="pageSize" class="form-label mb-0 fw-semibold text-nowrap"
-        [title]="'Administration::Transcription:RowsPerPageHint' | abpLocalization">
-        {{ 'Administration::Transcription:RowsPerPageLabel' | abpLocalization }}
+        [title]="'Administration::Transcription:ListUiRowsPerPageHint' | abpLocalization">
+        {{ 'Administration::Transcription:ListUiRowsPerPageLabel' | abpLocalization }}
       </label>
       <select id="pageSize" class="form-select form-select-sm border-success rounded-0"
         [(ngModel)]="pageSize"
         [attr.aria-describedby]="'rowsPerPageHint'"
-        [title]="'Administration::Transcription:RowsPerPageHint' | abpLocalization"
+        [title]="'Administration::Transcription:ListUiRowsPerPageHint' | abpLocalization"
         (ngModelChange)="onPageSizeChange($event)">
         <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
       </select>
       <span id="rowsPerPageHint" class="visually-hidden">
-        {{ 'Administration::Transcription:RowsPerPageHint' | abpLocalization }}
+        {{ 'Administration::Transcription:ListUiRowsPerPageHint' | abpLocalization }}
       </span>
     </div>
 
     <div class="pagination-summary text-muted small">
-      {{ firstResultNumber }}–{{ lastResultNumber }} of {{ totalCount }}
+      {{ { key: 'Administration::Transcription:ListPagePaginationSummary', defaultValue: firstResultNumber + '–' + lastResultNumber + ' of ' + totalCount } | abpLocalization: firstResultNumber.toString(): lastResultNumber.toString(): totalCount.toString() }}
     </div>
 
-    <nav [attr.aria-label]="'Administration::Transcription:PageNavigationLabel' | abpLocalization"
+    <nav [attr.aria-label]="'Administration::Transcription:ListUiPageNavigationLabel' | abpLocalization"
       [attr.aria-describedby]="'pageNavigationHint'"
-      [title]="'Administration::Transcription:PageNavigationHint' | abpLocalization">
+      [title]="'Administration::Transcription:ListUiPageNavigationHint' | abpLocalization">
       <span id="pageNavigationHint" class="visually-hidden">
-        {{ 'Administration::Transcription:PageNavigationHint' | abpLocalization }}
+        {{ 'Administration::Transcription:ListUiPageNavigationHint' | abpLocalization }}
       </span>
       <ul class="pagination pagination-sm mb-0">
         <li class="page-item" [class.disabled]="page === 1">
           <button type="button" class="page-link" (click)="onPageChange(page - 1)" [disabled]="page === 1"
-            [attr.aria-label]="('Administration::Transcription:PageNavigationLabel' | abpLocalization) + ': Previous'">
+            [attr.aria-label]="{ key: 'Administration::Transcription:ListPagePreviousPage', defaultValue: 'Previous page' } | abpLocalization">
             <i class="fa fa-chevron-left" aria-hidden="true"></i>
           </button>
         </li>
@@ -254,7 +265,7 @@
         </li>
         <li class="page-item" [class.disabled]="page === totalPages">
           <button type="button" class="page-link" (click)="onPageChange(page + 1)" [disabled]="page === totalPages"
-            [attr.aria-label]="('Administration::Transcription:PageNavigationLabel' | abpLocalization) + ': Next'">
+            [attr.aria-label]="{ key: 'Administration::Transcription:ListPageNextPage', defaultValue: 'Next page' } | abpLocalization">
             <i class="fa fa-chevron-right" aria-hidden="true"></i>
           </button>
         </li>
@@ -265,68 +276,68 @@
 
 <ng-template #deleteTranscriptionModal let-modal>
   <div class="modal-header border-0 pb-2">
-    <h4 class="modal-title fw-bold mb-0">{{ 'Administration::Transcription:DeleteConfirmationHeader' | abpLocalization }}</h4>
-    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+    <h4 class="modal-title fw-bold mb-0">{{ 'Administration::Transcription:ListUiDeleteConfirmationHeader' | abpLocalization }}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageClose', defaultValue: 'Close' } | abpLocalization" (click)="modal.dismiss()"></button>
   </div>
   <div class="modal-body pt-2">
     <p class="mb-2">
-      {{ 'Administration::Transcription:DeleteConfirmationBody' | abpLocalization }}
+      {{ 'Administration::Transcription:ListUiDeleteConfirmationBody' | abpLocalization }}
       <strong>"{{ deleteConfirmationTitle }}"</strong>?
     </p>
     <div class="text-muted small mb-0">
-      {{ 'Administration::Transcription:DeleteConfirmationSubLabel' | abpLocalization }}
+      {{ 'Administration::Transcription:ListUiDeleteConfirmationSubLabel' | abpLocalization }}
     </div>
   </div>
   <div class="modal-footer border-0 pt-2">
     <button type="button" class="btn btn-outline-success" (click)="modal.dismiss()">
-      {{ 'Administration::Transcription:DeleteConfirmationCancelLabel' | abpLocalization }}
+      {{ 'Administration::Transcription:ListUiCancelLabel' | abpLocalization }}
     </button>
     <button type="button" class="btn btn-success" (click)="modal.close()"
       [disabled]="deletingId === pendingDeleteItem?.id">
       {{ deletingId === pendingDeleteItem?.id
-        ? ('Administration::Transcription:DeleteConfirmationDeletingLabel' | abpLocalization)
-        : ('Administration::Transcription:DeleteConfirmationDeleteLabel' | abpLocalization) }}
+        ? ('Administration::Transcription:ListUiDeletingLabel' | abpLocalization)
+        : ('Administration::Transcription:ListUiDeleteLabel' | abpLocalization) }}
     </button>
   </div>
 </ng-template>
 
 <ng-template #shareTranscriptionModal let-modal>
   <div class="modal-header border-0 pb-2">
-    <h4 class="modal-title fw-bold mb-0">Share transcription</h4>
-    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+    <h4 class="modal-title fw-bold mb-0">{{ { key: 'Administration::Transcription:ListPageShareTitle', defaultValue: 'Share transcription' } | abpLocalization }}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageClose', defaultValue: 'Close' } | abpLocalization" (click)="modal.dismiss()"></button>
   </div>
   <div class="modal-body">
     <p class="fw-semibold mb-3">{{ sharingTranscription?.title || untitledTranscriptionLabel }}</p>
 
-    <label class="form-label fw-semibold">To</label>
+    <label for="recipientDraft" class="form-label fw-semibold">{{ { key: 'Administration::Transcription:ListPageTo', defaultValue: 'To' } | abpLocalization }}</label>
     <div class="recipient-input border border-success rounded p-2 mb-3">
       <span *ngFor="let email of selectedRecipientEmails" class="recipient-pill">
-        {{ email }} <button type="button" (click)="removeRecipientEmail(email)" aria-label="Remove email">×</button>
+        {{ email }} <button type="button" (click)="removeRecipientEmail(email)" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageRemoveEmail', defaultValue: 'Remove email ' + email } | abpLocalization: email">×</button>
       </span>
-      <input class="recipient-draft" [(ngModel)]="recipientDraft" [ngModelOptions]="{standalone:true}"
+      <input id="recipientDraft" class="recipient-draft" [(ngModel)]="recipientDraft" [ngModelOptions]="{standalone:true}"
         (keydown.enter)="addRecipientDraft(); $event.preventDefault()"
-        (keydown.space)="$event.prevent && addRecipientDraft()" placeholder="Type an email and press Enter" />
+        (keydown.space)="$event.prevent && addRecipientDraft()" [placeholder]="{ key: 'Administration::Transcription:ListPageEmailPlaceholder', defaultValue: 'Type an email and press Enter' } | abpLocalization" />
     </div>
 
     <div class="mb-3">
       <input type="text" class="form-control border border-success"
         [(ngModel)]="recipientSearch" [ngModelOptions]="{standalone:true}"
-        placeholder="Search distribution list by name or email" />
+        [placeholder]="{ key: 'Administration::Transcription:ListPageRecipientSearch', defaultValue: 'Search distribution list by name or email' } | abpLocalization" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageRecipientSearch', defaultValue: 'Search distribution list by name or email' } | abpLocalization" />
     </div>
 
-    <div *ngIf="distributionLoading" class="text-muted">Loading recipients...</div>
+    <div *ngIf="distributionLoading" class="text-muted">{{ { key: 'Administration::Transcription:ListPageLoadingRecipients', defaultValue: 'Loading recipients...' } | abpLocalization }}</div>
     <div *ngIf="!distributionLoading && distributionRecipients.length === 0" class="text-muted">
-      No eligible distribution recipients found.
+      {{ { key: 'Administration::Transcription:ListPageNoRecipients', defaultValue: 'No eligible distribution recipients found.' } | abpLocalization }}
     </div>
     <div *ngIf="filteredDistributionRecipients.length > 0" class="table-responsive">
       <table class="table align-middle mb-0">
         <thead><tr>
-          <th class="text-center" style="width:48px"><input type="checkbox" [checked]="isAllRecipientsSelected()" (change)="toggleAllRecipients(($any($event.target).checked))" /></th>
-          <th>Name</th><th>Email</th><th>Phone</th>
+          <th class="text-center" style="width:48px"><input type="checkbox" [checked]="isAllRecipientsSelected()" (change)="toggleAllRecipients(($any($event.target).checked))" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageSelectAllRecipients', defaultValue: 'Select all recipients' } | abpLocalization" /></th>
+          <th>{{ { key: 'Administration::Transcription:ListPageName', defaultValue: 'Name' } | abpLocalization }}</th><th>{{ { key: 'Administration::Transcription:ListPageEmail', defaultValue: 'Email' } | abpLocalization }}</th><th>{{ { key: 'Administration::Transcription:ListPagePhone', defaultValue: 'Phone' } | abpLocalization }}</th>
         </tr></thead>
         <tbody>
           <tr *ngFor="let recipient of filteredDistributionRecipients">
-            <td class="text-center"><input type="checkbox" [checked]="isRecipientSelected(recipient.id)" (change)="toggleRecipient(recipient.id, $any($event.target).checked)" /></td>
+            <td class="text-center"><input type="checkbox" [checked]="isRecipientSelected(recipient.id)" (change)="toggleRecipient(recipient.id, $any($event.target).checked)" [attr.aria-label]="{ key: 'Administration::Transcription:ListPageSelectRecipient', defaultValue: 'Select recipient ' + recipient.email } | abpLocalization: recipient.email" /></td>
             <td>{{ recipient.firstName }} {{ recipient.surname }}</td><td>{{ recipient.email }}</td><td>{{ recipient.phoneNumber }}</td>
           </tr>
         </tbody>
@@ -335,14 +346,14 @@
 
     <div class="d-flex justify-content-end mb-3">
       <button type="button" class="btn btn-outline-success rounded-5 px-3 me-2" (click)="previewRoundUp()" [disabled]="previewLoading || !sharingTranscription">
-        {{ previewLoading ? 'Loading preview...' : 'Preview Round-Up' }}
+        {{ previewLoading ? ({ key: 'Administration::Transcription:ListPageLoadingPreview', defaultValue: 'Loading preview...' } | abpLocalization) : ({ key: 'Administration::Transcription:ListPagePreviewRoundUp', defaultValue: 'Preview Round-Up' } | abpLocalization) }}
       </button>
     </div>
   </div>
   <div class="modal-footer border-0">
-    <button type="button" class="btn btn-outline-success" (click)="modal.dismiss()">Cancel</button>
+    <button type="button" class="btn btn-outline-success" (click)="modal.dismiss()">{{ { key: 'Administration::Transcription:ListPageCancel', defaultValue: 'Cancel' } | abpLocalization }}</button>
     <button type="button" class="btn btn-success" (click)="shareTranscription(modal)" [disabled]="sharing || selectedRecipientCount() === 0">
-      {{ sharing ? 'Sending...' : 'Send' }}
+      {{ sharing ? ({ key: 'Administration::Transcription:ListPageSending', defaultValue: 'Sending...' } | abpLocalization) : ({ key: 'Administration::Transcription:ListPageSend', defaultValue: 'Send' } | abpLocalization) }}
     </button>
   </div>
 </ng-template>

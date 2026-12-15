@@ -28,6 +28,8 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
   currentUserId: string | null = null;
   isDcpAdministrator = false;
   canAccessDistributionList = false;
+  canAccessReporting = false;
+  reportingSelectionRequired = false;
   pendingDeleteItem: TranscriptionDto | null = null;
   deleteConfirmationTitle = '';
   actionLabel = 'Action';
@@ -50,6 +52,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
   private readonly titleSearchSubject = new Subject<string>();
   private titleSearchSubscription?: Subscription;
   private listRequestSubscription?: Subscription;
+  private currentUserSubscription?: Subscription;
   private loadRequestId = 0;
 
   private searchSubject = new Subject<void>();
@@ -64,8 +67,8 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
     private distributionService: TranscriptionDistributionService,
     private router: Router
   ) {
-    this.actionLabel = this.t('Administration::Transcription:ActionLabel', 'Action');
-    this.untitledTranscriptionLabel = this.t('Administration::Transcription:UntitledTranscription', 'Untitled transcription');
+    this.actionLabel = this.t('Administration::Transcription:ListUiActionLabel', 'Action');
+    this.untitledTranscriptionLabel = this.t('Administration::Transcription:ListUiUntitledTranscription', 'Untitled transcription');
   }
 
   ngOnInit(): void {
@@ -73,7 +76,15 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
     this.hasTranscriptionCreatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Create');
     this.hasTranscriptionUpdatePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Update');
     this.hasTranscriptionDeletePermission = this.permissionService.getGrantedPolicy('Workflows.Transcriptions.Delete');
-    this.resolveCurrentUserContext();
+    this.currentUserSubscription = this.configStateService.getOne$('currentUser').subscribe(currentUser => {
+      this.currentUserId = currentUser?.id ?? null;
+      const roles = currentUser?.roles ?? [];
+      this.isDcpAdministrator = roles.some(role => this.isDcpAdministratorRole(role));
+      this.canAccessReporting = this.isDcpAdministrator;
+      this.canAccessDistributionList = roles.some(role =>
+        this.isAdminRole(role) || this.isDcpAdministratorRole(role)
+      );
+    });
     this.loadTranscriptions();
 
     this.searchSubscription = this.searchSubject.pipe(
@@ -89,6 +100,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
     this.searchSubscription?.unsubscribe();
     this.titleSearchSubscription?.unsubscribe();
     this.listRequestSubscription?.unsubscribe();
+    this.currentUserSubscription?.unsubscribe();
   }
 
   get filteredTranscriptions(): TranscriptionDto[] {
@@ -149,7 +161,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
 
     const item = this.pendingDeleteItem;
     if (!this.canDeleteTranscription(item)) {
-      this.error = 'You are not allowed to delete this transcription.';
+      this.error = this.localizationService.instant({ key: 'Administration::Transcription:ListPageDeleteNotAllowed', defaultValue: 'You are not allowed to delete this transcription.' });
       this.pendingDeleteItem = null;
       this.deleteConfirmationTitle = '';
       return;
@@ -174,7 +186,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
         this.deleteConfirmationTitle = '';
       },
       error: () => {
-        this.error = this.t('Administration::Transcription:DeleteFailedLabel', 'Unable to delete transcription.');
+        this.error = this.t('Administration::Transcription:ListUiDeleteFailedLabel', 'Unable to delete transcription.');
         this.deletingId = null;
         this.pendingDeleteItem = null;
         this.deleteConfirmationTitle = '';
@@ -196,7 +208,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.distributionLoading = false;
-        this.error = 'Unable to load distribution recipients.';
+        this.error = this.localizationService.instant({ key: 'Administration::Transcription:ListPageLoadRecipientsFailed', defaultValue: 'Unable to load distribution recipients.' });
       }
     });
   }
@@ -273,6 +285,9 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
 
     if (checked) {
       visibleIds.forEach(id => this.selectedTranscriptionIds.add(id));
+      if (this.selectedTranscriptionIds.size > 0) {
+        this.reportingSelectionRequired = false;
+      }
       return;
     }
 
@@ -287,6 +302,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
 
     if (checked) {
       this.selectedTranscriptionIds.add(id);
+      this.reportingSelectionRequired = false;
       return;
     }
 
@@ -303,11 +319,17 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
   }
 
   openBulkReporting(): void {
-    const selectedIds = Array.from(this.selectedTranscriptionIds.values());
-    if (selectedIds.length === 0) {
+    if (!this.canAccessReporting) {
       return;
     }
 
+    const selectedIds = Array.from(this.selectedTranscriptionIds.values());
+    if (selectedIds.length === 0) {
+      this.reportingSelectionRequired = true;
+      return;
+    }
+
+    this.reportingSelectionRequired = false;
     void this.router.navigate(['/transcribe/transcription-reporting'], {
       queryParams: { ids: selectedIds.join(',') },
       state: { selectedIds },
@@ -330,17 +352,6 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
     const creatorId = this.normalizeId(item?.creatorId);
     const currentUserId = this.normalizeId(this.currentUserId);
     return !!creatorId && !!currentUserId && creatorId === currentUserId;
-  }
-
-  private resolveCurrentUserContext(): void {
-    const currentUser = this.configStateService.getOne('currentUser');
-    this.currentUserId = currentUser?.id ?? null;
-
-    const roles = (currentUser?.roles ?? []) as string[];
-    this.isDcpAdministrator = roles.some(role => this.isDcpAdministratorRole(role));
-    this.canAccessDistributionList = roles.some(role =>
-      this.isAdminRole(role) || this.isDcpAdministratorRole(role)
-    );
   }
 
   private isAdminRole(role: string | null | undefined): boolean {
@@ -369,7 +380,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
       recipientEmails: Array.from(this.selectedRecipientEmails),
     }).subscribe({
       next: () => { this.sharing = false; modal.close(); },
-      error: () => { this.sharing = false; this.error = 'Unable to share transcription.'; }
+      error: () => { this.sharing = false; this.error = this.localizationService.instant({ key: 'Administration::Transcription:ListPageShareFailed', defaultValue: 'Unable to share transcription.' }); }
     });
   }
 
@@ -390,7 +401,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.previewLoading = false;
-        this.error = 'Unable to preview the Round-Up template.';
+        this.error = this.localizationService.instant({ key: 'Administration::Transcription:ListPagePreviewFailed', defaultValue: 'Unable to preview the Round-Up template.' });
       }
     });
   }
@@ -442,7 +453,7 @@ export class ListTranscriptionComponent implements OnInit, OnDestroy {
           return;
         }
 
-        this.error = 'Unable to load transcriptions.';
+        this.error = this.localizationService.instant({ key: 'Administration::Transcription:ListPageLoadFailed', defaultValue: 'Unable to load transcriptions.' });
         this.transcriptions = [];
         this.totalCount = 0;
         this.loading = false;

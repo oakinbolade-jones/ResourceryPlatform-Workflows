@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
+import { LocalizationService } from '@abp/ng.core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -31,7 +32,7 @@ export class TranscriptionReportingComponent implements OnInit {
   reportError: string | null = null;
   reportStatus: string | null = null;
   reportGenerating = false;
-  reportTitle = 'Combined Transcription Report';
+  reportTitle = '';
   reportType = 'Meeting Report';
   reportDetailLevel = 'Detailed';
   reportLanguage = 'en';
@@ -43,14 +44,16 @@ export class TranscriptionReportingComponent implements OnInit {
     private router: Router,
     private transcriptionService: TranscriptionService,
     private http: HttpClient,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private localization: LocalizationService
   ) {}
 
   ngOnInit(): void {
+    this.reportTitle = this.localization.instant('Administration::Transcription:ReportingPageDefaultReportTitle');
     this.selectedIds = this.resolveSelectedIds();
 
     if (this.selectedIds.length === 0) {
-      this.error = 'No transcriptions were selected. Please return to the list page and select one or more items.';
+      this.error = this.localization.instant('Administration::Transcription:ReportingPageNoSelectionError');
       this.loading = false;
       return;
     }
@@ -143,13 +146,13 @@ export class TranscriptionReportingComponent implements OnInit {
 
   async generateReportDraft(): Promise<void> {
     if (!this.combinedTranscriptText.trim()) {
-      this.reportError = 'No transcript text is available from the selected transcriptions.';
+      this.reportError = this.localization.instant('Administration::Transcription:ReportingPageNoTranscriptError');
       this.reportStatus = null;
       return;
     }
 
     this.reportError = null;
-    this.reportStatus = 'Preparing selected transcriptions and sample files...';
+    this.reportStatus = this.localization.instant('Administration::Transcription:ReportingPagePreparingStatus');
     this.reportGenerating = true;
 
     try {
@@ -158,7 +161,7 @@ export class TranscriptionReportingComponent implements OnInit {
       formData.append('transcript', this.combinedTranscriptText);
       formData.append('summary', '');
       formData.append('translation', '');
-      formData.append('title', this.reportTitle.trim() || 'Combined Transcription Report');
+      formData.append('title', this.reportTitle.trim() || this.localization.instant('Administration::Transcription:ReportingPageDefaultReportTitle'));
       formData.append('language', this.reportLanguage || 'en');
       formData.append('detailLevel', this.reportDetailLevel);
       formData.append('reportType', this.reportType);
@@ -173,13 +176,13 @@ export class TranscriptionReportingComponent implements OnInit {
 
       const reportHtml = (response?.reportHtml ?? '').trim();
       if (!reportHtml) {
-        throw new Error('The report service returned no report content.');
+        throw new Error(this.localization.instant('Administration::Transcription:ReportingPageEmptyResponseError'));
       }
 
       this.reportEditorHtml = reportHtml;
-      this.reportStatus = 'Report generated from the selected transcriptions. Review and edit before downloading.';
+      this.reportStatus = this.localization.instant('Administration::Transcription:ReportingPageGeneratedStatus');
     } catch (error) {
-      this.reportError = error instanceof Error ? error.message : 'Unable to generate report draft.';
+      this.reportError = error instanceof Error ? error.message : this.localization.instant('Administration::Transcription:ReportingPageGenerateError');
     } finally {
       this.reportGenerating = false;
     }
@@ -188,7 +191,7 @@ export class TranscriptionReportingComponent implements OnInit {
   downloadReport(format: 'docx' | 'pdf'): void {
     const reportText = this.htmlToPlainText(this.reportEditorHtml).trim();
     if (!reportText) {
-      this.reportError = 'Report content is empty. Generate or edit report content before downloading.';
+      this.reportError = this.localization.instant('Administration::Transcription:ReportingPageEmptyDownloadError');
       return;
     }
 
@@ -237,7 +240,7 @@ export class TranscriptionReportingComponent implements OnInit {
         const validItems = items.filter((item): item is TranscriptionDto => !!item?.id);
 
         if (validItems.length === 0) {
-          this.error = 'Unable to load the selected transcriptions.';
+          this.error = this.localization.instant('Administration::Transcription:ReportingPageLoadError');
           this.loading = false;
           return;
         }
@@ -250,15 +253,15 @@ export class TranscriptionReportingComponent implements OnInit {
         this.orderedTranscriptions = [...this.selectedTranscriptions];
         this.combinedTranscriptText = this.buildCombinedTranscriptText();
         this.reportTitle = this.selectedTranscriptions.length === 1
-          ? `${this.resolveTranscriptionTitle(this.selectedTranscriptions[0])} Report`
-          : 'Combined Transcription Report';
+          ? this.localization.instant('Administration::Transcription:ReportingPageSingleReportTitle').replace('{0}', this.resolveTranscriptionTitle(this.selectedTranscriptions[0]))
+          : this.localization.instant('Administration::Transcription:ReportingPageDefaultReportTitle');
 
         this.loading = false;
 
         queueMicrotask(() => this.openOrderPopup());
       },
       error: () => {
-        this.error = 'Unable to load the selected transcriptions.';
+        this.error = this.localization.instant('Administration::Transcription:ReportingPageLoadError');
         this.loading = false;
       },
     });
@@ -268,7 +271,7 @@ export class TranscriptionReportingComponent implements OnInit {
     const sections = this.orderedTranscriptions.map((item, index) => {
       const title = this.resolveTranscriptionTitle(item);
       const text = this.extractTranscriptText(item);
-      const body = text || 'Transcript text is not available for this item.';
+      const body = text || this.localization.instant('Administration::Transcription:ReportingPageTranscriptUnavailable');
       return `### ${index + 1}. ${title}\n${body}`;
     });
 
@@ -276,7 +279,7 @@ export class TranscriptionReportingComponent implements OnInit {
   }
 
   private resolveTranscriptionTitle(item: TranscriptionDto): string {
-    return item.title?.trim() || 'Untitled transcription';
+    return item.title?.trim() || this.localization.instant('Administration::Transcription:ReportingPageUntitledTranscription');
   }
 
   private extractTranscriptText(item: TranscriptionDto): string {

@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { SharedModule } from '../shared/shared.module';
 import { TranscribeRoutingModule } from './transcribe-routing.module';
 import { TranscribeComponent } from './transcribe.component';
@@ -22,6 +23,6 @@ import { TranscriptionReportingComponent } from './transcription-reporting/trans
     TranscriptionRoundUpComponent,
     TranscriptionReportingComponent,
   ],
-  imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule, FormsModule],
+  imports: [SharedModule, TranscribeRoutingModule, ReactiveFormsModule, FormsModule, NgbTooltipModule],
 })
 export class TranscribeModule {}

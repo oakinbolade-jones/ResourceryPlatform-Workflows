@@ -91,7 +91,7 @@ export class TranscriptionDistributionComponent implements OnInit, OnDestroy {
         this.loading = false;
       },
       error: () => {
-        this.error = this.localization.instant('Administration::Transcription:DistributionLoadError');
+        this.error = this.localization.instant('Administration::Transcription:DistributionUiLoadError');
         this.loading = false;
       },
     });
@@ -181,18 +181,18 @@ export class TranscriptionDistributionComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.saving = false;
-        this.error = this.localization.instant('Administration::Transcription:DistributionSaveError');
+        this.error = this.localization.instant('Administration::Transcription:DistributionUiSaveError');
       },
     });
   }
 
   deleteRecipient(recipient: TranscriptionDistributionDto): void {
-    const confirmationTemplate = this.localization.instant('Administration::Transcription:DistributionDeleteConfirm');
+    const confirmationTemplate = this.localization.instant('Administration::Transcription:DistributionUiDeleteConfirm');
     const confirmation = confirmationTemplate.replace('{0}', recipient.email);
     if (!window.confirm(confirmation)) return;
     this.distributionService.delete(recipient.id).subscribe({
       next: () => { this.recipients = this.recipients.filter(x => x.id !== recipient.id); },
-      error: () => { this.error = this.localization.instant('Administration::Transcription:DistributionDeleteError'); },
+      error: () => { this.error = this.localization.instant('Administration::Transcription:DistributionUiDeleteError'); },
     });
   }
 }
