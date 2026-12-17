@@ -1,0 +1,31 @@
+# Incoming correspondence Graph publisher foundation
+
+This is an isolated, opt-in, **internal** workflow-assembly primitive, not a feature, controller, background job, or replacement for the legacy request publisher. Nothing invokes or registers it in the existing hosts. Calling `AddCorrespondenceGraphPublisher` explicitly validates settings and registers it; a trusted integration must also register the existing local storage abstraction. The publisher and its result are internal to the workflow application assembly. There is deliberately no public endpoint or database write, and an upload result is **not persisted**, not an approval, and not a completed migration.
+
+## Configuration
+
+Use the `CorrespondenceGraphPublisher` configuration section; standard .NET environment variables use `__` separators. Every setting is required. No tenant, site, drive, folder, upload endpoint or secret is shipped as a default.
+
+| Key | Meaning |
+| --- | --- |
+| `Enabled` | Must explicitly be `true`; registration otherwise fails. |
+| `ApplicationTenantId` | Non-empty application tenant GUID permitted to use this single destination. |
+| `TenantId` | Entra tenant GUID owning the destination. |
+| `ClientId` | Entra application/client GUID. |
+| `ClientSecret` | Client credential loaded from a secure secret provider; never commit it. Rotate and scope it appropriately. |
+| `SiteId` | Graph composite site ID: `hostname,site-collection-guid,web-guid`. Obtain from your authorized Graph/SharePoint administrator. |
+| `DriveId` | Graph ID of the SharePoint document library drive. |
+| `FolderId` | Graph drive item ID of the target folder in that drive, not a folder path. |
+| `UploadHost` | Exact DNS hostname of the approved Graph-provided preauthenticated upload endpoint, independently verified and allowlisted by the operator. Do not include scheme, port or path. |
+
+Client credentials use the existing Azure Identity package and Graph global cloud `.default` scope. The tenant administrator must grant and consent to suitable application permissions; Microsoft's upload-session documentation lists `Sites.ReadWrite.All` for app-only upload. Such permissions can be broad: independently assess selected/scoped permissions if supported for the deployed API and validate in a non-production tenant. Do not deploy broad permissions without approval. Government and other sovereign clouds are not supported by this implementation. A single configured application tenant/destination mapping is intentional: it is not a multi-tenant routing service. Caller-supplied tenant ID must come from an already authenticated, authorized, trusted context, never directly from an unverified request. The caller must enforce object-level access and the key-to-tenant/correspondence association before invoking it.
+
+Graph's returned drive ID, document-library type, SharePoint tenant, site-collection GUID, web GUID and site URL hostname must match configuration; the returned folder ID and parent drive ID must match. If Graph omits these facets, the operation fails closed. Check availability against a separately provisioned test tenant before planning integration. The upload host is an **exact** allowlist, not a domain suffix; Graph may use different or rotating upload hosts. An unlisted host causes failure, requiring controlled operator review and configuration; never automatically trust arbitrary hosts or redirect targets. Upload session URLs are bearer secrets. The dedicated client disables redirects and cookies and sends the Graph access token only to Graph, not the upload host. Ensure host-wide HTTP diagnostics, OpenTelemetry, proxies, exception capture and egress tooling do not record request URLs, headers, tokens, document keys, bodies or secrets; platform-level instrumentation is outside this component's control. Apply trusted DNS, TLS, firewall and outbound proxy policy. Do not reuse the client in a logging pipeline.
+
+## Transfer semantics and limitations
+
+The local key must be the 64-character lowercase hex key issued by the storage abstraction; it is used as the deterministic filename and is not an authorization credential. Graph upload sessions use explicit `conflictBehavior: fail` and bounded 3.125 MiB sequential chunks; a collision is an error, never a replace or rename. Length is read from the local seekable stream and bounded by the local storage maximum. The terminal response must identify a file with matching name, size, parent folder and drive, a nonempty item ID and ETag. Validation is metadata-based, **not an independent content hash or download verification**. The returned site/drive/folder/item IDs, ETag and length exist only in memory. URLs are never synthesized.
+
+The local document is never deleted, including after a verified response. No durable document metadata or migration state is written. Network loss, cancellation, conflict, malformed responses, or an unexpected progress response produce failure even if Graph already created a file. A retry may conflict with an earlier successful but unacknowledged upload; the implementation does not adopt existing remote files, automatically resume sessions, retry, remove orphans, or reconcile ambiguous outcomes. Upload sessions expire according to Graph policy. Establish durable, tenant-scoped metadata, an outbox/lease and reconciliation procedure, content-integrity verification, remote retention and cleanup policy, and a persistence transaction before any business process treats publication as complete or deletes a local copy. Do not blindly retry or delete conflicting remote items.
+
+The underlying local storage threat model, trusted root/ACL requirements, scanning, authorization and backup caveats still apply. Concurrency, cancellation/timeouts, quota, audit and data classification need an integrating service. Successful mocked tests are not proof of Graph compatibility or production authorization; no live Graph calls are made by tests. See [Microsoft's upload-session documentation](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession?view=graph-rest-1.0) for permission and protocol details.

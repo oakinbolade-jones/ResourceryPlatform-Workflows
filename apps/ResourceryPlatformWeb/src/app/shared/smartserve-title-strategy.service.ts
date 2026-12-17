@@ -37,11 +37,11 @@ export class SmartServeTitleStrategy extends TitleStrategy {
   }
 
   private resolveTitle(value: string): string {
-    if (!value.startsWith('Administration::')) {
+    if (!value.startsWith('Administration::') && !value.startsWith('WorkflowConfiguration::')) {
       return value;
     }
 
     const localizedValue = this.localizationService.instant({ key: value, defaultValue: value });
-    return localizedValue && localizedValue !== value ? localizedValue : value.replace('Administration::', '');
+    return localizedValue && localizedValue !== value ? localizedValue : value.split('::')[1];
   }
 }

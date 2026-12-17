@@ -1,0 +1,62 @@
+import { ABP } from '@abp/ng.core';
+
+// These interface messages are bundled with the client, not workflow-localization data.
+export const workflowConfigurationLocalizations: ABP.Localization[] = [
+  {
+    culture: 'en', resources: [{ resourceName: 'WorkflowConfiguration', texts: {
+      Title: 'Workflow configuration',
+      Eyebrow: 'CAPABILITY OVERVIEW',
+      Intro: 'Review what is needed before workflow configuration can be made available.',
+      Notice: 'This page is informational. Configuration, publishing and execution are not available here.',
+      Unavailable: 'Unavailable',
+      Designer: 'Workflow designer',
+      DesignerDescription: 'Graph definitions cannot be viewed or edited through an API yet. Authorized definition APIs and validated publishing are needed before a designer can be enabled.',
+      Roles: 'Role assignment',
+      RolesDescription: 'Workflow step roles cannot be managed through an API yet. Step-role APIs, authorization and identity validation are needed before assignment can be enabled.',
+      Sla: 'SLA configuration',
+      SlaDescription: 'SLA policies and calendars cannot be managed through an API yet. Authorized APIs, publication and deadline calculation are needed before configuration can be enabled.',
+      Localization: 'Localization management',
+      LocalizationDescription: 'Workflow localization entries cannot be managed through an API yet. Authorized resource and entry APIs are needed before management can be enabled.',
+      LegacyTitle: 'About legacy workflows',
+      LegacyDescription: 'The existing sequential service workflow API is separate from the new definition model. Its CRUD operations do not provide graph design or publication.',
+    }}],
+  },
+  {
+    culture: 'fr', resources: [{ resourceName: 'WorkflowConfiguration', texts: {
+      Title: 'Configuration des workflows',
+      Eyebrow: 'APERÇU DES FONCTIONNALITÉS',
+      Intro: 'Consultez les prérequis nécessaires pour rendre la configuration des workflows disponible.',
+      Notice: 'Cette page est informative. La configuration, la publication et l’exécution ne sont pas disponibles ici.',
+      Unavailable: 'Indisponible',
+      Designer: 'Concepteur de workflow',
+      DesignerDescription: 'Les définitions de graphe ne peuvent pas encore être consultées ou modifiées par API. Des API de définition autorisées et une publication validée sont nécessaires avant d’activer le concepteur.',
+      Roles: 'Attribution des rôles',
+      RolesDescription: 'Les rôles des étapes ne peuvent pas encore être gérés par API. Des API de rôles d’étape, des autorisations et une validation des identités sont nécessaires avant d’activer leur attribution.',
+      Sla: 'Configuration des SLA',
+      SlaDescription: 'Les politiques SLA et les calendriers ne peuvent pas encore être gérés par API. Des API autorisées, la publication et le calcul des échéances sont nécessaires avant d’activer leur configuration.',
+      Localization: 'Gestion des traductions',
+      LocalizationDescription: 'Les entrées de traduction des workflows ne peuvent pas encore être gérées par API. Des API autorisées pour les ressources et les entrées sont nécessaires avant d’activer leur gestion.',
+      LegacyTitle: 'À propos des workflows existants',
+      LegacyDescription: 'L’API existante de workflows de service séquentiels est distincte du nouveau modèle de définition. Ses opérations CRUD ne permettent ni la conception de graphes ni leur publication.',
+    }}],
+  },
+  {
+    culture: 'pt-BR', resources: [{ resourceName: 'WorkflowConfiguration', texts: {
+      Title: 'Configuração de fluxos de trabalho',
+      Eyebrow: 'VISÃO GERAL DAS FUNCIONALIDADES',
+      Intro: 'Confira o que é necessário para disponibilizar a configuração de fluxos de trabalho.',
+      Notice: 'Esta página é informativa. Configuração, publicação e execução não estão disponíveis aqui.',
+      Unavailable: 'Indisponível',
+      Designer: 'Designer de fluxo de trabalho',
+      DesignerDescription: 'As definições de grafo ainda não podem ser consultadas ou editadas por API. APIs de definição autorizadas e publicação validada são necessárias antes de habilitar o designer.',
+      Roles: 'Atribuição de funções',
+      RolesDescription: 'As funções das etapas ainda não podem ser gerenciadas por API. APIs de funções de etapa, autorização e validação de identidade são necessárias antes de habilitar a atribuição.',
+      Sla: 'Configuração de SLA',
+      SlaDescription: 'Políticas de SLA e calendários ainda não podem ser gerenciados por API. APIs autorizadas, publicação e cálculo de prazos são necessários antes de habilitar a configuração.',
+      Localization: 'Gerenciamento de traduções',
+      LocalizationDescription: 'As entradas de tradução de fluxos de trabalho ainda não podem ser gerenciadas por API. APIs autorizadas para recursos e entradas são necessárias antes de habilitar o gerenciamento.',
+      LegacyTitle: 'Sobre os fluxos existentes',
+      LegacyDescription: 'A API existente de fluxos de serviço sequenciais é separada do novo modelo de definição. Suas operações CRUD não oferecem desenho de grafos nem publicação.',
+    }}],
+  },
+];

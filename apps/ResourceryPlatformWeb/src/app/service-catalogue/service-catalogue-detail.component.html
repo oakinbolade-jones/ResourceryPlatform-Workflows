@@ -1,0 +1,9 @@
+<main class="catalogue container py-4 py-lg-5">
+  <a routerLink="/service-catalogue">&larr; {{ 'Administration::ServiceCatalogue:Back' | abpLocalization }}</a>
+  <div *ngIf="loading" role="status" class="state">{{ 'Administration::ServiceCatalogue:Loading' | abpLocalization }}</div>
+  <div *ngIf="error" role="alert" class="alert alert-danger mt-4">{{ 'Administration::ServiceCatalogue:LoadError' | abpLocalization }} <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">{{ 'Administration::ServiceCatalogue:Retry' | abpLocalization }}</button></div>
+  <ng-container *ngIf="service as item">
+    <header class="catalogue-header my-4"><div><p class="eyebrow">{{ 'Administration::ServiceCatalogue:LegacyLabel' | abpLocalization }}</p><h1>{{ item.displayName }}</h1><p class="text-muted mb-0">{{ 'Administration::ServiceCatalogue:Scope' | abpLocalization }}</p></div><a *ngIf="canUpdate" class="btn btn-outline-success" [routerLink]="['/service-catalogue', item.id, 'edit']">{{ 'Administration::ServiceCatalogue:Edit' | abpLocalization }}</a></header>
+    <dl class="catalogue-card detail-grid p-4"><div><dt>{{ 'Administration::ServiceCatalogue:Name' | abpLocalization }}</dt><dd>{{ item.name }}</dd></div><div><dt>{{ 'Administration::ServiceCatalogue:Code' | abpLocalization }}</dt><dd>{{ item.code }}</dd></div><div><dt>{{ 'Administration::ServiceCatalogue:CenterId' | abpLocalization }}</dt><dd class="break-word">{{ item.serviceCenterId }}</dd></div><div><dt>{{ 'Administration::ServiceCatalogue:Status' | abpLocalization }}</dt><dd><span class="status" [class.status-active]="item.isActive">{{ (item.isActive ? 'Administration::ServiceCatalogue:Active' : 'Administration::ServiceCatalogue:Inactive') | abpLocalization }}</span></dd></div><div class="full-width"><dt>{{ 'Administration::ServiceCatalogue:Description' | abpLocalization }}</dt><dd class="description">{{ item.description }}</dd></div></dl>
+  </ng-container>
+</main>

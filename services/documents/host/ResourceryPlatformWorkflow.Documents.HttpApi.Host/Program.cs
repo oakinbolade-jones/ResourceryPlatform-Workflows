@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using ResourceryPlatformWorkflow.Administration.EntityFrameworkCore;
-using ResourceryPlatformWorkflow.Documents.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Hosting;
 
@@ -38,10 +37,6 @@ public class Program
 
             builder.AddSqlServerDbContext<AdministrationDbContext>(
                 connectionName: ResourceryPlatformWorkflowNames.AdministrationDb,
-                configure => configure.DisableRetry = true
-            );
-            builder.AddSqlServerDbContext<WorkflowDbContext>(
-                connectionName: ResourceryPlatformWorkflowNames.WorkflowDb,
                 configure => configure.DisableRetry = true
             );
 

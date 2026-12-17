@@ -1,0 +1,15 @@
+<main class="catalogue container py-4 py-lg-5">
+  <header class="catalogue-header mb-4">
+    <div><p class="eyebrow">{{ 'Administration::ServiceCatalogue:LegacyLabel' | abpLocalization }}</p><h1>{{ 'Administration::ServiceCatalogue:Title' | abpLocalization }}</h1><p class="text-muted mb-0">{{ 'Administration::ServiceCatalogue:Scope' | abpLocalization }}</p></div>
+    <a *ngIf="canCreate" class="btn btn-success" routerLink="/service-catalogue/create">{{ 'Administration::ServiceCatalogue:Create' | abpLocalization }}</a>
+  </header>
+  <div *ngIf="loading" role="status" class="state">{{ 'Administration::ServiceCatalogue:Loading' | abpLocalization }}</div>
+  <div *ngIf="error" role="alert" class="alert alert-danger">{{ 'Administration::ServiceCatalogue:LoadError' | abpLocalization }} <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">{{ 'Administration::ServiceCatalogue:Retry' | abpLocalization }}</button></div>
+  <div *ngIf="!loading && !error && !services.length" class="state">{{ 'Administration::ServiceCatalogue:Empty' | abpLocalization }}</div>
+  <div *ngIf="!loading && !error && services.length" class="catalogue-card table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th scope="col">{{ 'Administration::ServiceCatalogue:DisplayName' | abpLocalization }}</th><th scope="col">{{ 'Administration::ServiceCatalogue:Code' | abpLocalization }}</th><th scope="col">{{ 'Administration::ServiceCatalogue:Status' | abpLocalization }}</th><th scope="col"><span class="visually-hidden">{{ 'Administration::ServiceCatalogue:Details' | abpLocalization }}</span></th></tr></thead>
+      <tbody><tr *ngFor="let service of services"><td><strong>{{ service.displayName }}</strong><div class="text-muted small">{{ service.name }}</div></td><td>{{ service.code }}</td><td><span class="status" [class.status-active]="service.isActive">{{ (service.isActive ? 'Administration::ServiceCatalogue:Active' : 'Administration::ServiceCatalogue:Inactive') | abpLocalization }}</span></td><td><a [routerLink]="['/service-catalogue', service.id]" [attr.aria-label]="('Administration::ServiceCatalogue:Details' | abpLocalization) + ': ' + (service.displayName || service.name || service.id)">{{ 'Administration::ServiceCatalogue:Details' | abpLocalization }}</a></td></tr></tbody>
+    </table>
+  </div>
+</main>

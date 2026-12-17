@@ -16,6 +16,12 @@ public static class WorkflowDbContextModelCreatingExtensions
     {
         Check.NotNull(builder, nameof(builder));
 
+        builder.ConfigureCatalogue();
+        builder.ConfigureCatalogueImportStaging();
+        builder.ConfigureWorkflowDefinitions();
+        builder.ConfigureSla();
+        builder.ConfigureIncomingCorrespondence();
+
         builder.Entity<Request>(b =>
         {
             b.ToTable(WorkflowDbProperties.DbTablePrefix + "Requests", WorkflowDbProperties.DbSchema);

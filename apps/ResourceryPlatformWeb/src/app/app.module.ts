@@ -20,6 +20,7 @@ import { AccountManageRedirectComponent } from './account/account-manage-redirec
 import { SmartServeTitleStrategy } from './shared/smartserve-title-strategy.service';
 import { ForbiddenHttpErrorHandlerService } from './shared/services/forbidden-http-error-handler.service';
 import { GlobalHttpErrorPopupHandlerService } from './shared/services/global-http-error-popup-handler.service';
+import { workflowConfigurationLocalizations } from './workflow-configuration/workflow-configuration.localization';
 
 @NgModule({
   declarations: [AppComponent, AccountManageRedirectComponent],
@@ -38,6 +39,7 @@ import { GlobalHttpErrorPopupHandlerService } from './shared/services/global-htt
       withOptions({
         environment,
         registerLocaleFn: registerLocale(),
+        localizations: workflowConfigurationLocalizations,
       }),
       withTitleStrategy(SmartServeTitleStrategy)
     ),

@@ -6,6 +6,7 @@ export enum ServiceWorkflowTaskStatus {
   Completed = 2,
   Rejected = 3,
   Cancelled = 4,
+  Blocked = 5,
 }
 
 export const serviceWorkflowTaskStatusOptions = mapEnumToOptions(ServiceWorkflowTaskStatus);

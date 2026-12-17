@@ -6,6 +6,19 @@ public class WorkflowPermissions
 {
     public const string GroupName = "Workflows";
 
+    public static class CatalogueImportStaging
+    {
+        public const string Default = GroupName + ".CatalogueImportStaging";
+        public const string Create = Default + ".Create";
+        public const string View = Default + ".View";
+    }
+
+    // Reserved only: this slice does not register or grant it while minute writes are blocked.
+    public static class IncomingCorrespondences
+    {
+        public const string RecordMinute = GroupName + ".IncomingCorrespondences.RecordMinute";
+    }
+
     public static class Departments
     {
         public const string Default = GroupName + ".Departments";

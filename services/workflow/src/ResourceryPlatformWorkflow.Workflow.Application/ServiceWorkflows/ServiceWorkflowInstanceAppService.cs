@@ -21,13 +21,13 @@ public class ServiceWorkflowInstanceAppService(
 
     public async Task<ServiceWorkflowInstanceDto> GetAsync(Guid id)
     {
-        var entity = await _serviceWorkflowInstanceRepository.GetAsync(id);
+        var entity = await _serviceWorkflowInstanceRepository.GetAsync(id, includeDetails: false);
         return Map(entity);
     }
 
     public async Task<List<ServiceWorkflowInstanceDto>> GetListAsync()
     {
-        var entities = await _serviceWorkflowInstanceRepository.GetListAsync();
+        var entities = await _serviceWorkflowInstanceRepository.GetListAsync(includeDetails: false);
         return entities.Select(Map).ToList();
     }
 

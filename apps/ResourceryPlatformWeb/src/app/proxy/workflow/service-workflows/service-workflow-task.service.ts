@@ -2,6 +2,8 @@ import type { CreateUpdateServiceWorkflowTaskDto, ServiceWorkflowTaskDto } from 
 import { RestService, Rest } from '@abp/ng.core';
 import { Injectable } from '@angular/core';
 
+export interface WorkflowTaskPage { totalCount: number; items: ServiceWorkflowTaskDto[]; }
+
 @Injectable({
   providedIn: 'root',
 })
@@ -38,6 +40,21 @@ export class ServiceWorkflowTaskService {
     this.restService.request<any, ServiceWorkflowTaskDto[]>({
       method: 'GET',
       url: '/api/workflow/service-workflow-tasks',
+    },
+    { apiName: this.apiName,...config });
+
+  getMyTasks = (config?: Partial<Rest.Config>) =>
+    this.restService.request<any, ServiceWorkflowTaskDto[]>({
+      method: 'GET',
+      url: '/api/workflow/service-workflow-tasks/my-tasks',
+    },
+    { apiName: this.apiName,...config });
+
+  getDashboardTasks = (skipCount = 0, maxResultCount = 100, serviceWorkflowInstanceId?: string, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, WorkflowTaskPage>({
+      method: 'GET',
+      url: '/api/workflow/service-workflow-tasks/dashboard',
+      params: { skipCount, maxResultCount, serviceWorkflowInstanceId },
     },
     { apiName: this.apiName,...config });
   

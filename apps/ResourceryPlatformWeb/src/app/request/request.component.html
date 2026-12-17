@@ -15,7 +15,7 @@
     <div class="col-12 col-lg-12">
       <form class="request-form" [formGroup]="requestForm" (ngSubmit)="onSubmit()">
         <input type="hidden" formControlName="RequestType" />
-        <input type="hidden" formControlName="RequestTitle" />
+        <input *ngIf="selectedServiceCode !== 'RICR'" type="hidden" formControlName="RequestTitle" />
         <input type="hidden" formControlName="RequestStatus" />
 
         <div class="form-floating mb-3 request-floating-half">
@@ -36,6 +36,16 @@
             'Administration::ServiceLabel' | abpLocalization
             }}</label>
         </div>
+
+        <ng-container *ngIf="selectedServiceCode === 'RICR'">
+          <div class="alert alert-info" role="note">{{ t('Administration::Correspondence:SubmissionScope', 'This submits a record only. Attachments, review and delivery are not yet available.') }}</div>
+          <div class="form-floating mb-3">
+            <input id="correspondenceSubject" class="form-control border border-success rounded-0" formControlName="RequestTitle" maxlength="256" placeholder=" " />
+            <label for="correspondenceSubject">{{ t('Administration::Correspondence:Subject', 'Subject') }}</label>
+          </div>
+        </ng-container>
+
+        <div *ngIf="correspondenceError" class="alert alert-danger" role="alert">{{ correspondenceError }}</div>
 
         <div class="form-floating mb-3">
           <textarea id="Description" class="form-control border border-success rounded-0 request-floating-textarea"
@@ -671,16 +681,16 @@
           <label>(c) &nbsp; &nbsp;
             {{ 'Administration::Meeting:FormInformationLine3' | abpLocalization }}</label>
           <br /><br />
-          <label>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; NB:
-            {{ 'Administration::Meeting:FormInformationNote' | abpLocalization }}</label>
+          <label>&nbsp; &nbsp; &nbsp;  NB:
+            {{ 'Administration::Meeting:FormInformationNote' | abpLocalization }}</label><br />
 
           <label>
-            &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &middot; &nbsp; &nbsp;
+            &nbsp; &nbsp; &nbsp; 
             <span class="fw-bold">{{ 'Administration::Meeting:FormInformationDCPEmail' | abpLocalization }}
             </span>
             <span class="text-primary">dconfandprot&#64;ecowas.int </span> </label><br />
           <label>
-            &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &middot; &nbsp; &nbsp;
+            &nbsp; &nbsp; &nbsp; 
             <span class="fw-bold">{{ 'Administration::Meeting:FormInformationConferenceEmail' | abpLocalization }}
             </span>
             <span class="text-primary">conference&#64;ecowas.int</span>
@@ -692,7 +702,7 @@
         <button type="submit" class="rounded-0 px-3 py-2" [ngClass]="{
             'btn btn-success': requestForm.valid,
             'btn-outline-secondary': requestForm.invalid,
-          }" [disabled]="requestForm.invalid">
+          }" [disabled]="requestForm.invalid || correspondenceSubmitting">
           <i class="fa fa-save px-2" aria-hidden="true"></i>
           {{ 'Administration::Submit' | abpLocalization }}
         </button>

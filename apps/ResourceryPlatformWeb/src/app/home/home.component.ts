@@ -36,10 +36,6 @@ export class HomeComponent implements AfterViewInit {
     
   }
 
-  navigateToDashboard() {
-    // Implement navigation to the dashboard here
-  } 
-
   changeLanguage(culture: string, event?: Event) {
     event?.preventDefault();
     this.sessionStateService.setLanguage(culture);

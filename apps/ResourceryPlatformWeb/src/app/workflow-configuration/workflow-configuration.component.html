@@ -1,0 +1,31 @@
+<main class="configuration-page" *ngIf="language$ | async as language">
+  <header class="page-heading">
+    <p class="eyebrow">{{ 'WorkflowConfiguration::Eyebrow' | abpLocalization: language }}</p>
+    <h1>{{ 'WorkflowConfiguration::Title' | abpLocalization: language }}</h1>
+    <p>{{ 'WorkflowConfiguration::Intro' | abpLocalization: language }}</p>
+  </header>
+
+  <div class="notice" role="note">
+    <i class="fas fa-info-circle" aria-hidden="true"></i>
+    <span>{{ 'WorkflowConfiguration::Notice' | abpLocalization: language }}</span>
+  </div>
+
+  <section class="capabilities" [attr.aria-label]="'WorkflowConfiguration::Eyebrow' | abpLocalization: language">
+    <article class="capability" *ngFor="let capability of capabilities">
+      <div class="card-heading">
+        <span class="icon"><i class="fas" [ngClass]="capability.icon" aria-hidden="true"></i></span>
+        <span class="status">{{ 'WorkflowConfiguration::Unavailable' | abpLocalization: language }}</span>
+      </div>
+      <h2>{{ 'WorkflowConfiguration::' + capability.title | abpLocalization: language }}</h2>
+      <p [id]="capability.id + '-description'">{{ 'WorkflowConfiguration::' + capability.description | abpLocalization: language }}</p>
+      <button type="button" disabled [attr.aria-describedby]="capability.id + '-description'">
+        {{ 'WorkflowConfiguration::' + capability.title | abpLocalization: language }}
+      </button>
+    </article>
+  </section>
+
+  <aside class="legacy-note">
+    <h2>{{ 'WorkflowConfiguration::LegacyTitle' | abpLocalization: language }}</h2>
+    <p>{{ 'WorkflowConfiguration::LegacyDescription' | abpLocalization: language }}</p>
+  </aside>
+</main>

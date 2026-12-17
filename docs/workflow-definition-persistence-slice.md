@@ -1,0 +1,16 @@
+# Workflow definition persistence slice
+
+This is additive persistence only, not a workflow authoring, publishing or execution feature. It does not change the legacy workflow. New definitions are constructed inactive and in draft status; no publish or activation API is provided. No source data or role mappings are seeded.
+
+The six graph tables use tenant-scope checks and restrictive, scoped foreign keys. A transition's steps and optional condition set, a step role's step, and a parallel match must belong to the same definition; a node's parent must belong to its own condition set. Role and publisher IDs are external Identity references and are not validated by these tables. The migration is based on the existing catalogue and staging migrations; its `Down` intentionally refuses to destroy graph data.
+
+Definitions may be independent of a catalogue service or optionally bound to a service in the same tenant scope. Their identity is the unfiltered `(TenantScopeId, Code, Version)` unique index, including soft-deleted records; the host uses the empty tenant scope. A binding is not part of identity. The independent-definition migration retains existing bindings and all rows, and stops before schema changes when existing definitions conflict across services. Before deployment, inspect groups by tenant scope, code and version (including deleted rows), then explicitly reconcile identities and any external references according to business policy. It never automatically deletes or renumbers records. The migration holds a table lock through its transaction; schedule it accordingly and test on an isolated SQL Server clone. Rollback is intentionally unsupported because subsequently created unbound definitions cannot be converted safely.
+
+## Deliberate limits
+
+* Conditions in this slice are definition-owned only. Their non-null definition ID enables a database-enforced transition/condition ownership FK. Supporting SLA-owned condition sets later requires an explicit migration/design adjustment; the nullable dual-owner design in section 5 of the target document is not implemented yet.
+* Steps have an optional tenant-scoped SLA policy reference; see [SLA persistence slice](sla-policy-calendar-persistence-slice.md). Only exact-OU scope is represented; its value is not an approval to use it operationally.
+* The separate in-memory graph validator and execution prototype do not provide a transaction/root lock, publication immutability, authorization, Identity checks or persistent execution. ABP registers default repositories, so trusted code can still bypass domain constructors and modify children. Do not publish, activate or expose authoring until a separate guarded aggregate write path implements and tests these invariants. Database constraints alone do not enforce published immutability or condition-tree validity.
+* There is no optional one-active-version unique index: product policy remains undecided. SQL Server behavior, migration deployment and concurrency still require integration testing on an isolated SQL Server clone.
+
+Persisted enum numeric assignments are explicitly declared in the domain-shared `WorkflowDefinitionEnums` source and checked by the database. They are storage contracts, not evidence that corresponding business policies have been approved.

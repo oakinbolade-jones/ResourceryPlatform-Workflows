@@ -13,6 +13,75 @@ namespace ResourceryPlatformWorkflow.Workflow.Requests;
 
 public class RequestSubmissionValidationService_Tests
 {
+    [Theory]
+    [InlineData(RequestType.IncommingCorrespondence)]
+    [InlineData(RequestType.InternalMemorandum)]
+    public async Task ValidateAsync_ShouldAllowAndCacheNonMeetingRequestWithoutMeeting(RequestType requestType)
+    {
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var validator = new RequestSubmissionValidationService(cache);
+        var request = new CreateUpdateRequestDto
+        {
+            ServiceId = Guid.NewGuid(),
+            RequestType = requestType,
+            Description = "Non-meeting request",
+            Meeting = null
+        };
+
+        await validator.ValidateAsync(request, "non-meeting");
+
+        var cached = await validator.GetCachedAsync("non-meeting");
+        cached.ShouldNotBeNull();
+        cached.RequestType.ShouldBe(requestType);
+        cached.ServiceId.ShouldBe(request.ServiceId);
+        cached.Meeting.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_ShouldValidateAndCacheMeetingSuppliedWithNonMeetingRequest()
+    {
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var validator = new RequestSubmissionValidationService(cache);
+        var meeting = CreateValidMeeting();
+        var request = new CreateUpdateRequestDto
+        {
+            ServiceId = Guid.NewGuid(),
+            RequestType = RequestType.IncommingCorrespondence,
+            Meeting = meeting
+        };
+
+        await validator.ValidateAsync(request, "extra-meeting");
+
+        meeting.ReferenceNumber.ShouldStartWith("MEET-");
+        var cached = await validator.GetCachedAsync("extra-meeting");
+        cached.ShouldNotBeNull();
+        cached.Meeting.ShouldNotBeNull();
+        cached.Meeting.ReferenceNumber.ShouldBe(meeting.ReferenceNumber);
+    }
+
+    [Theory]
+    [InlineData(RequestType.Meeting)]
+    [InlineData(RequestType.IncommingCorrespondence)]
+    public async Task ValidateAsync_ShouldRejectInvalidMeetingAndNotCache(RequestType requestType)
+    {
+        var cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var validator = new RequestSubmissionValidationService(cache);
+        var meeting = CreateValidMeeting();
+        meeting.StartDate = meeting.EndDate.AddDays(1);
+        var request = new CreateUpdateRequestDto
+        {
+            ServiceId = Guid.NewGuid(),
+            RequestType = requestType,
+            Meeting = meeting
+        };
+
+        var exception = await Should.ThrowAsync<BusinessException>(() =>
+            validator.ValidateAsync(request, "invalid-meeting"));
+
+        exception.Code.ShouldBe(WorkflowErrorCodes.Requests.MeetingDataRequired);
+        (await validator.GetCachedAsync("invalid-meeting")).ShouldBeNull();
+    }
+
     [Fact]
     public async Task ValidateAsync_ShouldRejectMissingRequestData()
     {
@@ -44,6 +113,7 @@ public class RequestSubmissionValidationService_Tests
             validator.ValidateAsync(request, "test-request"));
 
         exception.Code.ShouldBe(WorkflowErrorCodes.Requests.MeetingDataRequired);
+        (await validator.GetCachedAsync("test-request")).ShouldBeNull();
     }
 
     [Fact]
@@ -300,5 +370,20 @@ public class RequestSubmissionValidationService_Tests
 
         var cached = await cache.GetStringAsync("workflow:request:validation:test-request");
         cached.ShouldNotBeNullOrEmpty();
+    }
+
+    private static CreateUpdateMeetingDto CreateValidMeeting()
+    {
+        return new CreateUpdateMeetingDto
+        {
+            Title = "Quarterly Review",
+            StartDate = new DateTime(2026, 12, 16),
+            EndDate = new DateTime(2026, 12, 17),
+            NumberOfParticipants = 20,
+            Location = "Abuja",
+            ContactName = "Contact Person",
+            ReferenceNumber = string.Empty,
+            MeetingItems = new List<CreateUpdateMeetingItemDto>()
+        };
     }
 }

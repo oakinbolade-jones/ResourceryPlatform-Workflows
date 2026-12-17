@@ -85,6 +85,9 @@ public class ServiceWorkflowTaskManager : DomainService
             case ServiceWorkflowTaskStatus.Cancelled:
                 entity.Cancel();
                 return;
+            case ServiceWorkflowTaskStatus.Blocked:
+                entity.Block();
+                return;
             default:
                 throw new BusinessException("Workflow:ServiceWorkflowTasks:InvalidStatus");
         }

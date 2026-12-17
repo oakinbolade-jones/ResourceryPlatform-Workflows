@@ -69,6 +69,7 @@ public class ServiceWorkflowTask : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public void Start()
     {
         Status = ServiceWorkflowTaskStatus.InProgress;
+        CompletedAt = null;
     }
 
     public void Complete()
@@ -81,6 +82,12 @@ public class ServiceWorkflowTask : FullAuditedAggregateRoot<Guid>, IMultiTenant
     {
         Status = ServiceWorkflowTaskStatus.Rejected;
         CompletedAt = DateTime.UtcNow;
+    }
+
+    public void Block()
+    {
+        Status = ServiceWorkflowTaskStatus.Blocked;
+        CompletedAt = null;
     }
 
     public void Cancel()

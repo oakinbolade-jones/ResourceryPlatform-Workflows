@@ -15,6 +15,13 @@ function configureRoutes(routesService: RoutesService) {
         order: 0,
         layout: eLayoutType.application,
       },
+      {
+        path: '/request',
+        name: 'Administration::ServiceRequest',
+        iconClass: '',
+        order: 1,
+        layout: eLayoutType.application,
+      },
       // {
       //   path: '/get-started',
       //   name: 'Administration::GetStarted',
@@ -36,6 +43,28 @@ function configureRoutes(routesService: RoutesService) {
         order: 3,
         layout: eLayoutType.application,
          requiredPolicy: 'Workflows.ServiceCenters'
+      }, {
+        path: '/service-catalogue',
+        name: 'Administration::ServiceCatalogue:Title',
+        iconClass: '',
+        order: 4,
+        layout: eLayoutType.application,
+        requiredPolicy: 'Workflows.Services'
+      }, 
+      {
+        path: '/workflow-tracking',
+        name: 'Workflow administration',
+        iconClass: '',
+        order: 4,
+        layout: eLayoutType.application,
+        requiredPolicy: 'Workflows.ServiceWorkflowTasks.Update'
+      },
+       {
+        path: '/workflow-configuration',
+        name: 'WorkflowConfiguration::Title',
+        iconClass: '',
+        order: 4,
+        layout: eLayoutType.application,
       }, {
         path: '/documentation',
         name: 'Administration::Documentation',

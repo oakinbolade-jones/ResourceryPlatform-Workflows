@@ -38,7 +38,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     public async Task<RequestDto> GetAsync(Guid id)
     {
         var queryable = await _requestRepository.WithDetailsAsync(x => x.Documents, x => x.Meeting);
-        var request = await AsyncExecuter.FirstOrDefaultAsync(queryable, x => x.Id == id);
+        var request = await AsyncExecuter.FirstOrDefaultAsync(VisibleRequests(queryable), x => x.Id == id);
 
         if (request == null)
         {
@@ -51,7 +51,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     public async Task<List<RequestDto>> GetListAsync()
     {
         var queryable = await _requestRepository.WithDetailsAsync(x => x.Documents, x => x.Meeting);
-        var requests = await AsyncExecuter.ToListAsync(queryable);
+        var requests = await AsyncExecuter.ToListAsync(VisibleRequests(queryable));
         return requests.ConvertAll(_requestToRequestDtoMapper.Map);
     }
 
@@ -59,7 +59,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     {
         var queryable = await _requestRepository.WithDetailsAsync(x => x.Documents, x => x.Meeting);
         var requests = await AsyncExecuter.ToListAsync(
-            queryable.Where(x => x.RequestStatus == requestStatus)
+            VisibleRequests(queryable).Where(x => x.RequestStatus == requestStatus)
         );
         return requests.ConvertAll(_requestToRequestDtoMapper.Map);
     }
@@ -67,7 +67,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     public async Task<List<RequestDto>> GetByUserAsync(Guid userId)
     {
         var queryable = await _requestRepository.WithDetailsAsync(x => x.Documents, x => x.Meeting);
-        var requests = await AsyncExecuter.ToListAsync(queryable.Where(x => x.CreatorId == userId));
+        var requests = await AsyncExecuter.ToListAsync(VisibleRequests(queryable).Where(x => x.CreatorId == userId));
         return requests.ConvertAll(_requestToRequestDtoMapper.Map);
     }
 
@@ -75,7 +75,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     {
         var queryable = await _requestRepository.WithDetailsAsync(x => x.Documents, x => x.Meeting);
         var requests = await AsyncExecuter.ToListAsync(
-            queryable.Where(x => x.RequestType == requestType)
+            VisibleRequests(queryable).Where(x => x.RequestType == requestType)
         );
         return requests.ConvertAll(_requestToRequestDtoMapper.Map);
     }
@@ -84,6 +84,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     public async Task<RequestDto> CreateAsync(CreateUpdateRequestDto input)
     {
         Check.NotNull(input, nameof(input));
+        RejectIncoming(input.RequestType);
         await _requestSubmissionValidationService.ValidateAsync(input, $"create:{Guid.NewGuid():N}");
 
         var request = await _requestManager.CreateAsync(
@@ -127,6 +128,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     public async Task<RequestDto> UpdateAsync(Guid id, CreateUpdateRequestDto input)
     {
         Check.NotNull(input, nameof(input));
+        RejectIncoming(input.RequestType);
 
         await _requestSubmissionValidationService.ValidateAsync(input, $"update:{id:N}");
 
@@ -138,6 +140,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
             throw RequestException.NotFound(id);
         }
 
+        RejectIncoming(request.RequestType);
         var previousStatus = request.RequestStatus;
 
         await _requestManager.SetDocumentSetUrlAsync(request, input.DocumentSetUrl);
@@ -185,6 +188,7 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
             throw RequestException.NotFound(id);
         }
 
+        RejectIncoming(request.RequestType);
         foreach (var document in documents)
         {
             Check.NotNull(document, nameof(document));
@@ -213,7 +217,30 @@ public class RequestAppService : WorkflowAppService, IRequestAppService
     }
 
     //[Authorize(WorkflowPermissions.Requests.Delete)]
-    public Task DeleteAsync(Guid id) => _requestManager.DeleteAsync(id);
+    public async Task DeleteAsync(Guid id)
+    {
+        var request = await _requestRepository.FindAsync(id);
+        if (request == null) throw RequestException.NotFound(id);
+        RejectIncoming(request.RequestType);
+        await _requestManager.DeleteAsync(id);
+    }
+
+    private IQueryable<Request> VisibleRequests(IQueryable<Request> query)
+    {
+        var user = CurrentUser;
+        var tenantId = user.TenantId;
+        var userId = user.Id;
+        var canReadIncoming = user.IsAuthenticated && userId.HasValue && userId != Guid.Empty &&
+            tenantId.HasValue && tenantId != Guid.Empty && CurrentTenant.Id == tenantId;
+        return query.Where(x => x.RequestType != RequestType.IncommingCorrespondence ||
+            (canReadIncoming && !x.IsDeleted && x.TenantId == tenantId && x.CreatorId == userId));
+    }
+
+    private static void RejectIncoming(RequestType type)
+    {
+        if (type == RequestType.IncommingCorrespondence)
+            throw new UserFriendlyException("Incoming correspondence cannot be modified through the generic request API.");
+    }
 
     private Meeting? MapMeeting(CreateUpdateMeetingDto? meeting, Guid requestId)
     {

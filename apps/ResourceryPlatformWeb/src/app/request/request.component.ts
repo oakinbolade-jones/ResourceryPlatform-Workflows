@@ -5,6 +5,7 @@ import { WorkflowService } from '../proxy/workflow/services/workflow.service';
 import { ServiceDto } from '../proxy/workflow/services/models';
 import { RequestService } from '../proxy/workflow/requests/request.service';
 import { RequestStatus, RequestType } from '../proxy/workflow/requests';
+import { IncomingCorrespondenceService, SubmitIncomingCorrespondenceRequest } from '../proxy/workflow/incoming-correspondences/incoming-correspondence.service';
 import { AppPopupService } from '../shared/services/app-popup.service';
 import { Router } from '@angular/router';
 
@@ -45,12 +46,16 @@ export class RequestComponent implements OnInit, OnDestroy {
   meetingRequirementEntries: Record<string, Record<string, MeetingRequirementEntry>> = {};
   showMeetingPreviewModal = false;
   showPostSubmitModal = false;
+  correspondenceSubmitting = false;
+  correspondenceError = '';
+  private pendingCorrespondence: SubmitIncomingCorrespondenceRequest | null = null;
   private postSubmitModalTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private fb: FormBuilder,
     private workflowService: WorkflowService,
     private requestService: RequestService,
+    private correspondenceService: IncomingCorrespondenceService,
     private appPopupService: AppPopupService,
     private localizationService: LocalizationService,
     private router: Router
@@ -78,12 +83,15 @@ export class RequestComponent implements OnInit, OnDestroy {
   }
 
   loadServices(): void {
-    this.workflowService.getList().subscribe((services) => {
-      this.services = [...services].sort((left, right) =>
-        (left.displayName ?? '').localeCompare(right.displayName ?? '', undefined, {
-          sensitivity: 'base',
-        })
-      );
+    this.workflowService.getList({ skipHandleError: true }).subscribe({
+      next: (services) => {
+        this.services = [...services].sort((left, right) =>
+          (left.displayName ?? '').localeCompare(right.displayName ?? '', undefined, {
+            sensitivity: 'base',
+          })
+        );
+      },
+      error: () => { this.services = []; },
     });
   }
 
@@ -124,6 +132,7 @@ export class RequestComponent implements OnInit, OnDestroy {
       case 'RICR':
         this.requestForm.controls['RequestType'].setValue(RequestType.IncommingCorrespondence);
         this.requestForm.controls['RequestStatus'].setValue(RequestStatus.Pending);
+        requestTitleControl?.setValue('');
         break;
       case 'TS':
         this.requestForm.controls['RequestType'].setValue(RequestType.Translation);
@@ -180,9 +189,20 @@ export class RequestComponent implements OnInit, OnDestroy {
 
 
   onSubmit(): void {
+    if (this.correspondenceSubmitting) return;
     this.requestForm.markAllAsTouched();
 
     if (this.requestForm.invalid) {
+      return;
+    }
+
+    if (this.selectedServiceCode === 'RICR') {
+      this.submitCorrespondence();
+      return;
+    }
+
+    if (this.pendingCorrespondence) {
+      this.correspondenceError = this.t('Administration::Correspondence:RetryOriginal', 'A previous submission has an unknown outcome. Restore its original details and retry before submitting another request.');
       return;
     }
 
@@ -207,6 +227,42 @@ export class RequestComponent implements OnInit, OnDestroy {
 
   cancelMeetingSubmission(): void {
     this.showMeetingPreviewModal = false;
+  }
+
+  private submitCorrespondence(): void {
+    if (this.correspondenceSubmitting) return;
+    const value = this.requestForm.value;
+    const title = (value.RequestTitle || '').trim();
+    const description = (value.Description || '').trim() || null;
+    if (!title || title.length > 256 || (description && description.length > 2048)) {
+      this.correspondenceError = this.t('Administration::Correspondence:InvalidDetails', 'Enter a subject of up to 256 characters and a description of up to 2048 characters.');
+      return;
+    }
+    if (this.pendingCorrespondence && (this.pendingCorrespondence.serviceId !== value.ServiceId ||
+      this.pendingCorrespondence.title !== title || this.pendingCorrespondence.description !== description)) {
+      this.correspondenceError = this.t('Administration::Correspondence:RetryOriginal', 'A previous submission has an unknown outcome. Restore its original details and retry before submitting another request.');
+      return;
+    }
+    if (!this.pendingCorrespondence) {
+      if (!globalThis.crypto?.randomUUID) {
+        this.correspondenceError = this.t('Administration::Correspondence:SecureBrowserRequired', 'A secure browser connection is required to submit correspondence.');
+        return;
+      }
+      this.pendingCorrespondence = { submissionId: globalThis.crypto.randomUUID(), serviceId: value.ServiceId, title, description };
+    }
+    this.correspondenceError = '';
+    this.correspondenceSubmitting = true;
+    this.correspondenceService.submit(this.pendingCorrespondence, { skipHandleError: true }).subscribe({
+      next: () => {
+        this.pendingCorrespondence = null;
+        this.correspondenceSubmitting = false;
+        this.router.navigate(['/directorate/incoming-correspondence']);
+      },
+      error: () => {
+        this.correspondenceSubmitting = false;
+        this.correspondenceError = this.t('Administration::Correspondence:SubmitUncertain', 'Submission could not be confirmed. Retry without changing the details; do not reload this page until the result is confirmed.');
+      },
+    });
   }
 
   private submitRequest(): void {
@@ -738,7 +794,7 @@ export class RequestComponent implements OnInit, OnDestroy {
     this.router.navigate(['/dashboard']);
   }
 
-  private t(key: string, fallback: string): string {
+  t(key: string, fallback: string): string {
     const value = this.localizationService.instant(key);
     return value && value !== key ? value : fallback;
   }

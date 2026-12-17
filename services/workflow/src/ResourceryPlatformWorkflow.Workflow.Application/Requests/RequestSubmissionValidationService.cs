@@ -43,12 +43,11 @@ public class RequestSubmissionValidationService
             throw RequestException.RequestDataRequired();
         }
 
-        if (input.RequestType == RequestType.Meeting && input.Meeting == null)
+        // Supplied meeting data is persisted even for other request types, so validate it too.
+        if (input.RequestType == RequestType.Meeting || input.Meeting != null)
         {
-            throw RequestException.MeetingDataRequired();
+            ValidateMeeting(input.Meeting, input.ServiceId);
         }
-
-        ValidateMeeting(input.Meeting, input.ServiceId);
 
         await CacheValidationAsync(input, validationKey);
     }

@@ -1,0 +1,17 @@
+:host { display: block; }
+.configuration-page { max-width: 1440px; margin: auto; padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; color: #193832; }
+.page-heading { max-width: 760px; margin-bottom: 1.5rem; }
+.eyebrow { color: #43836a; font-size: .72rem; font-weight: 800; letter-spacing: .14em; margin-bottom: .5rem; }
+h1 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 750; letter-spacing: -.04em; }
+.page-heading > p:last-child { color: #526b5c; font-size: 1.05rem; }
+.notice { display: flex; gap: .75rem; align-items: baseline; background: #f0f7f4; border-left: 3px solid #68a88c; border-radius: .35rem; padding: 1rem; margin-bottom: 1.5rem; }
+.capabilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1rem; }
+.capability { display: flex; flex-direction: column; background: #fff; border: 1px solid #dfeae4; border-radius: 1rem; padding: 1.4rem; box-shadow: 0 8px 30px #173a2910; }
+.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
+.icon { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: .8rem; background: #eaf5ee; color: #23734c; }
+.status { background: #f1f3f1; color: #52635b; border-radius: 2rem; padding: .3rem .65rem; font-size: .75rem; font-weight: 700; }
+h2 { font-size: 1.13rem; font-weight: 700; }
+.capability p, .legacy-note p { color: #526b5c; line-height: 1.55; }
+.capability button { align-self: flex-start; margin-top: auto; border: 1px solid #c8d6ce; border-radius: .55rem; background: #f5f7f5; color: #52635b; padding: .5rem .75rem; cursor: not-allowed; font-weight: 600; }
+.legacy-note { margin-top: 1.5rem; padding: 1.25rem 1.4rem; border: 1px solid #e8e4d7; border-radius: .8rem; background: #faf9f4; }
+.legacy-note p { margin-bottom: 0; }

@@ -14,6 +14,10 @@ public class WorkflowPermissionDefinitionProvider : PermissionDefinitionProvider
             L("Permission:Workflow")
         );
 
+        var staging = workflowsGroup.AddPermission(WorkflowPermissions.CatalogueImportStaging.Default, new FixedLocalizableString("Catalogue import staging"));
+        staging.AddChild(WorkflowPermissions.CatalogueImportStaging.Create, new FixedLocalizableString("Stage workbook"));
+        staging.AddChild(WorkflowPermissions.CatalogueImportStaging.View, new FixedLocalizableString("View staged workbook"));
+
         var departmentsPermissions = workflowsGroup.AddPermission(
             WorkflowPermissions.Departments.Default,
             L("Permission:Workflow:Departments")

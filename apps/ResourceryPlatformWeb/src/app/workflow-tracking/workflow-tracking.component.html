@@ -1,0 +1,156 @@
+<main class="tracking-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">{{ { key: 'Administration::WorkflowAdmin:Eyebrow', defaultValue: 'WORKFLOW ADMINISTRATION' } | abpLocalization }}</p>
+      <h1>{{ { key: 'Administration::WorkflowAdmin:Title', defaultValue: 'Task dashboard' } | abpLocalization }}</h1>
+      <p>{{ { key: 'Administration::WorkflowAdmin:Intro', defaultValue: 'Monitor tenant tasks, assignees, workflow status and configured lead times.' } | abpLocalization }}</p>
+    </div>
+    <button class="refresh" type="button" (click)="refresh()" [disabled]="loading || identityMissing">
+      {{ { key: 'Administration::WorkflowTracking:Refresh', defaultValue: 'Refresh' } | abpLocalization }}
+    </button>
+  </header>
+
+  <aside class="notice">
+    {{ { key: 'Administration::WorkflowAdmin:ScopeNotice', defaultValue: 'Showing tasks from your current tenant only. Configured lead times and task due dates are not calculated SLA measurements.' } | abpLocalization }}
+  </aside>
+  <p *ngIf="identityMissing" role="alert" class="notice">{{ { key: 'Administration::WorkflowTracking:IdentityMissing', defaultValue: 'An authenticated user ID is required to load tasks.' } | abpLocalization }}</p>
+  <p *ngIf="loading" role="status">{{ { key: 'Administration::WorkflowTracking:Loading', defaultValue: 'Loading your tasks…' } | abpLocalization }}</p>
+  <div *ngIf="error" role="alert" class="notice error">
+    {{ { key: 'Administration::WorkflowTracking:LoadError', defaultValue: 'Tasks could not be loaded.' } | abpLocalization }}
+    <button type="button" class="link-button" (click)="refresh()">{{ { key: 'Administration::WorkflowTracking:Retry', defaultValue: 'Try again' } | abpLocalization }}</button>
+  </div>
+
+  <div class="workspace" *ngIf="!identityMissing && !loading && !error">
+    <section class="task-panel" aria-labelledby="task-list-heading">
+      <div class="panel-heading">
+        <h2 id="task-list-heading">{{ { key: 'Administration::WorkflowAdmin:Assigned', defaultValue: 'Tenant tasks' } | abpLocalization }}</h2>
+        <span class="count">{{ tasks.length }} / {{ totalTaskCount }}</span>
+      </div>
+      <p *ngIf="!tasks.length" class="empty">{{ { key: 'Administration::WorkflowAdmin:NoLegacyTasks', defaultValue: 'No legacy workflow tasks found in this tenant.' } | abpLocalization }}</p>
+      <button *ngFor="let task of tasks" type="button" class="task-card" [class.selected]="selected === task" (click)="select(task)" [attr.aria-pressed]="selected === task">
+        <span class="task-title">{{ task.title || ({ key: 'Administration::WorkflowTracking:Untitled', defaultValue: 'Untitled task' } | abpLocalization) }}</span>
+        <span class="status" [class]="'status ' + tone(task)"><ng-container *ngTemplateOutlet="statusLabel; context: { $implicit: task }"></ng-container></span>
+        <span class="muted">{{ { key: 'Administration::WorkflowTracking:AssignedTo', defaultValue: 'Assigned to' } | abpLocalization }}: {{ assigneeName(task) }}</span>
+        <span class="muted" *ngIf="task.dueDate">{{ { key: 'Administration::WorkflowTracking:Due', defaultValue: 'Due' } | abpLocalization }}: {{ task.dueDate }}</span>
+      </button>
+      <button *ngIf="nextSkipCount < totalTaskCount && nextSkipCount <= 10000" class="load-more" type="button" (click)="loadMore()" [disabled]="loading">
+        {{ { key: 'Administration::WorkflowTracking:LoadMore', defaultValue: 'Load more tasks' } | abpLocalization }}
+      </button>
+      <p *ngIf="nextSkipCount < totalTaskCount && nextSkipCount > 10000" class="notice">{{ { key: 'Administration::WorkflowTracking:PageLimit', defaultValue: 'The task listing limit has been reached.' } | abpLocalization }}</p>
+      <hr />
+      <div class="panel-heading"><h2>{{ { key: 'Administration::WorkflowAdmin:Incoming', defaultValue: 'Incoming correspondence' } | abpLocalization }}</h2><span class="count">{{ correspondenceTasks.length }}</span></div>
+      <div *ngIf="correspondenceError" class="notice error" role="alert">
+        {{ { key: 'Administration::WorkflowAdmin:IncomingError', defaultValue: 'Correspondence tasks could not be loaded.' } | abpLocalization }}
+        <button type="button" class="link-button" (click)="loadCorrespondence(correspondenceSkipCount)">{{ { key: 'Administration::WorkflowTracking:Retry', defaultValue: 'Try again' } | abpLocalization }}</button>
+      </div>
+      <p *ngIf="!correspondenceError && !correspondenceTasks.length" class="empty">{{ { key: 'Administration::WorkflowAdmin:NoIncoming', defaultValue: 'No incoming correspondence review tasks found.' } | abpLocalization }}</p>
+      <button *ngFor="let item of correspondenceTasks" type="button" class="task-card" [class.selected]="selectedCorrespondence === item" (click)="selectCorrespondence(item)" [attr.aria-pressed]="selectedCorrespondence === item">
+        <span class="task-title">{{ item.title }}</span>
+        <span class="status progress">{{ { key: 'Administration::WorkflowAdmin:Submitted', defaultValue: 'Submitted — awaiting review' } | abpLocalization }}</span>
+        <span class="muted">{{ { key: 'Administration::WorkflowTracking:Unassigned', defaultValue: 'Unassigned' } | abpLocalization }}</span>
+      </button>
+      <div class="task-meta" *ngIf="correspondenceSkipCount || correspondenceHasMore">
+        <button type="button" class="actor-button" [disabled]="!correspondenceSkipCount" (click)="loadCorrespondence(correspondenceSkipCount - 50)">{{ { key: 'Administration::WorkflowTracking:Previous', defaultValue: 'Previous' } | abpLocalization }}</button>
+        <button type="button" class="actor-button" [disabled]="!correspondenceHasMore || correspondenceSkipCount >= 10000" (click)="loadCorrespondence(correspondenceSkipCount + 50)">{{ { key: 'Administration::WorkflowTracking:Next', defaultValue: 'Next' } | abpLocalization }}</button>
+      </div>
+    </section>
+
+    <section class="detail-panel" aria-labelledby="detail-heading">
+      <div *ngIf="!selected && !selectedCorrespondence" class="empty detail-empty">
+        <h2 id="detail-heading">{{ { key: 'Administration::WorkflowTracking:SelectTitle', defaultValue: 'Explore a task' } | abpLocalization }}</h2>
+        <p>{{ { key: 'Administration::WorkflowTracking:SelectPrompt', defaultValue: 'Select a task to see its process matrix.' } | abpLocalization }}</p>
+      </div>
+      <ng-container *ngIf="selectedCorrespondence as item">
+        <p class="eyebrow">{{ { key: 'Administration::WorkflowAdmin:Incoming', defaultValue: 'Incoming correspondence' } | abpLocalization }}</p>
+        <h2 id="detail-heading">{{ item.title }}</h2>
+        <p class="muted">{{ { key: 'Administration::WorkflowTracking:RequestId', defaultValue: 'Request ID' } | abpLocalization }}: {{ item.requestId }}</p>
+        <p class="notice">{{ { key: 'Administration::WorkflowAdmin:IncomingNotice', defaultValue: 'The submission is saved. Review, approval and delegation are not yet available; no completion or assignment is implied.' } | abpLocalization }}</p>
+        <div class="correspondence-steps">
+          <article class="correspondence-step completed"><strong>1. {{ { key: 'Administration::WorkflowAdmin:SubmitStep', defaultValue: 'Request submitted' } | abpLocalization }}</strong><span>{{ { key: 'Administration::WorkflowTracking:Completed', defaultValue: 'Completed' } | abpLocalization }}</span></article>
+          <article class="correspondence-step progress"><strong>2. {{ { key: 'Administration::WorkflowAdmin:ReviewStep', defaultValue: 'Review submission' } | abpLocalization }}</strong><span>{{ { key: 'Administration::WorkflowAdmin:Submitted', defaultValue: 'Submitted — awaiting review' } | abpLocalization }}</span><small>{{ { key: 'Administration::WorkflowTracking:Unassigned', defaultValue: 'Unassigned' } | abpLocalization }}</small></article>
+          <article class="correspondence-step neutral"><strong>3. {{ { key: 'Administration::WorkflowAdmin:ApprovalStep', defaultValue: 'Approval' } | abpLocalization }}</strong><span>{{ { key: 'Administration::WorkflowAdmin:NotAvailable', defaultValue: 'Not available' } | abpLocalization }}</span></article>
+          <article class="correspondence-step neutral"><strong>4. {{ { key: 'Administration::WorkflowAdmin:DelegationStep', defaultValue: 'Delegation' } | abpLocalization }}</strong><span>{{ { key: 'Administration::WorkflowAdmin:NotAvailable', defaultValue: 'Not available' } | abpLocalization }}</span></article>
+        </div>
+      </ng-container>
+      <ng-container *ngIf="selected as task">
+        <p class="eyebrow">{{ { key: 'Administration::WorkflowTracking:Detail', defaultValue: 'TASK DETAILS' } | abpLocalization }}</p>
+        <h2 id="detail-heading">{{ task.title || ({ key: 'Administration::WorkflowTracking:Untitled', defaultValue: 'Untitled task' } | abpLocalization) }}</h2>
+        <p>{{ task.description || ({ key: 'Administration::WorkflowTracking:DescriptionUnavailable', defaultValue: 'Task description unavailable.' } | abpLocalization) }}</p>
+        <div class="task-meta">
+          <span class="status" [class]="'status ' + tone(task)"><ng-container *ngTemplateOutlet="statusLabel; context: { $implicit: task }"></ng-container></span>
+          <span>{{ { key: 'Administration::WorkflowTracking:AssignedTo', defaultValue: 'Assigned to' } | abpLocalization }}: {{ assigneeName(task) }}</span>
+          <span>{{ { key: 'Administration::WorkflowTracking:Due', defaultValue: 'Task due date' } | abpLocalization }}: {{ task.dueDate || ({ key: 'Administration::WorkflowTracking:Unavailable', defaultValue: 'Unavailable' } | abpLocalization) }}</span>
+          <button type="button" class="actor-button" (click)="showActor(task, $event)" aria-controls="actor-details" [attr.aria-expanded]="actor === task">
+            <i class="fa fa-user" aria-hidden="true"></i> {{ { key: 'Administration::WorkflowTracking:ActorDetails', defaultValue: 'Assigned person' } | abpLocalization }}
+          </button>
+        </div>
+        <section #actorDetails id="actor-details" class="actor-details" aria-live="polite" aria-labelledby="actor-heading" tabindex="-1" [hidden]="!actor">
+          <ng-container *ngIf="actor as person">
+          <div class="panel-heading"><h3 id="actor-heading">{{ { key: 'Administration::WorkflowTracking:ActorDetails', defaultValue: 'Assigned person' } | abpLocalization }}</h3>
+            <button type="button" class="link-button" (click)="closeActor()">{{ { key: 'Administration::WorkflowTracking:Close', defaultValue: 'Close' } | abpLocalization }}</button></div>
+          <p *ngIf="person.assigneeUserId; else unassigned">{{ { key: 'Administration::WorkflowTracking:UserId', defaultValue: 'User ID' } | abpLocalization }}: {{ person.assigneeUserId }}</p>
+          <p *ngIf="person.assigneeUserId">{{ { key: 'Administration::WorkflowTracking:Name', defaultValue: 'Name' } | abpLocalization }}: {{ assigneeName(person) }}</p>
+          <ng-template #unassigned>{{ { key: 'Administration::WorkflowTracking:Unassigned', defaultValue: 'Unassigned' } | abpLocalization }}</ng-template>
+          </ng-container>
+        </section>
+
+        <p *ngIf="detailLoading" role="status">{{ { key: 'Administration::WorkflowTracking:LoadingDetails', defaultValue: 'Loading process details…' } | abpLocalization }}</p>
+        <p *ngIf="detailError" class="notice error" role="alert">{{ { key: 'Administration::WorkflowTracking:DetailError', defaultValue: 'Process details could not be loaded.' } | abpLocalization }} <button type="button" class="link-button" (click)="select(task)">{{ { key: 'Administration::WorkflowTracking:Retry', defaultValue: 'Try again' } | abpLocalization }}</button></p>
+        <p *ngIf="detailUnavailable" class="notice">{{ { key: 'Administration::WorkflowTracking:DetailUnavailable', defaultValue: 'Process details are unavailable: the reference or required permission is missing.' } | abpLocalization }}</p>
+        <div *ngIf="instance as run" class="instance-meta">
+          <span>{{ { key: 'Administration::WorkflowTracking:InstanceStatus', defaultValue: 'Instance status' } | abpLocalization }}: <ng-container *ngTemplateOutlet="instanceStatusLabel; context: { $implicit: run }"></ng-container></span>
+          <span>{{ { key: 'Administration::WorkflowTracking:RequestId', defaultValue: 'Request ID' } | abpLocalization }}: {{ run.requestId || ({ key: 'Administration::WorkflowTracking:Unavailable', defaultValue: 'Unavailable' } | abpLocalization) }}</span>
+          <span>{{ { key: 'Administration::WorkflowTracking:CurrentStepId', defaultValue: 'Current step ID' } | abpLocalization }}: {{ run.currentStepId || ({ key: 'Administration::WorkflowTracking:Unavailable', defaultValue: 'Unavailable' } | abpLocalization) }}</span>
+          <span>{{ { key: 'Administration::WorkflowTracking:WorkflowLeadTime', defaultValue: 'Configured workflow lead time' } | abpLocalization }}: {{ workflowLeadTime() }}</span>
+        </div>
+        <ng-container *ngIf="workflow && !detailLoading && !detailError">
+          <div class="matrix-heading">
+            <div><p class="eyebrow">{{ { key: 'Administration::WorkflowTracking:Process', defaultValue: 'PROCESS' } | abpLocalization }}</p><h3>{{ workflow.displayName || workflow.name || ({ key: 'Administration::WorkflowTracking:UnnamedProcess', defaultValue: 'Unnamed process' } | abpLocalization) }}</h3></div>
+          </div>
+          <p class="muted">{{ { key: 'Administration::WorkflowTracking:MatrixScope', defaultValue: 'Each step shows recorded task state and assigned users for this instance. Empty steps remain unknown; status is not inferred.' } | abpLocalization }}</p>
+          <p *ngIf="instanceTasksTruncated" class="notice" role="alert">{{ { key: 'Administration::WorkflowTracking:InstanceTasksIncomplete', defaultValue: 'Some instance tasks could not be loaded or exceed the display limit. Step colors are disabled because their status may be incomplete.' } | abpLocalization }}</p>
+          <p *ngIf="stepDetailsUnavailable" class="notice">{{ { key: 'Administration::WorkflowTracking:StepDetailsUnavailable', defaultValue: 'Some step details are unavailable or require additional permission.' } | abpLocalization }}</p>
+          <p *ngIf="!steps.length" class="empty">{{ { key: 'Administration::WorkflowTracking:NoSteps', defaultValue: 'No process steps are available.' } | abpLocalization }}</p>
+          <div class="matrix-scroll" *ngIf="steps.length">
+            <table class="matrix">
+              <thead><tr><th scope="col">{{ { key: 'Administration::WorkflowTracking:Step', defaultValue: 'Step' } | abpLocalization }}</th><th scope="col" *ngFor="let step of steps"><span class="step-number">{{ step.order }}</span>{{ step.displayName || step.name || ({ key: 'Administration::WorkflowTracking:UnnamedStep', defaultValue: 'Unnamed step' } | abpLocalization) }}</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">{{ { key: 'Administration::WorkflowAdmin:Status', defaultValue: 'Task status' } | abpLocalization }}</th><td *ngFor="let step of steps" [class]="'step-cell ' + stepTone(step)">
+                  <ng-container *ngIf="tasksForStep(step) as stepTasks"><span *ngIf="!stepTasks.length" class="status neutral">{{ { key: 'Administration::WorkflowTracking:Unknown', defaultValue: 'Unknown' } | abpLocalization }}</span><div *ngFor="let item of stepTasks" class="matrix-item"><span class="status" [class]="'status ' + tone(item)"><ng-container *ngTemplateOutlet="statusLabel; context: { $implicit: item }"></ng-container></span><small>{{ item.title }}</small></div></ng-container>
+                </td></tr>
+                <tr><th scope="row">{{ { key: 'Administration::WorkflowTracking:ProcessRow', defaultValue: 'Process' } | abpLocalization }}</th><td *ngFor="let step of steps" [class]="'step-cell ' + stepTone(step)">{{ step.description || ({ key: 'Administration::WorkflowTracking:Unavailable', defaultValue: 'Unavailable' } | abpLocalization) }}</td></tr>
+                <tr><th scope="row">{{ { key: 'Administration::WorkflowAdmin:People', defaultValue: 'Assigned users' } | abpLocalization }}</th><td *ngFor="let step of steps" [class]="'step-cell ' + stepTone(step)"><ng-container *ngIf="tasksForStep(step) as stepTasks"><span *ngIf="!stepTasks.length" class="muted">{{ { key: 'Administration::WorkflowTracking:Unknown', defaultValue: 'Unknown' } | abpLocalization }}</span><div *ngFor="let item of stepTasks" class="assignee-line"><i class="fa fa-user" aria-hidden="true"></i> {{ assigneeName(item) }}</div></ng-container></td></tr>
+                <tr><th scope="row">{{ { key: 'Administration::WorkflowTracking:Turnaround', defaultValue: 'Configured lead time / TAT' } | abpLocalization }}</th><td *ngFor="let step of steps" [class]="'step-cell ' + stepTone(step)">{{ step.tatType || ({ key: 'Administration::WorkflowTracking:Unavailable', defaultValue: 'Unavailable' } | abpLocalization) }}<span *ngIf="step.tatUnit"> · {{ step.tatUnit }}</span></td></tr>
+                <tr><th scope="row">{{ { key: 'Administration::WorkflowTracking:Output', defaultValue: 'Expected output' } | abpLocalization }}</th><td *ngFor="let step of steps" [class]="'step-cell ' + stepTone(step)"><span *ngIf="step.displayNameOutput">{{ step.displayNameOutput }}</span><span *ngIf="step.displayNameOutput && step.output"> · </span><span *ngIf="step.output">{{ step.output }}</span><span *ngIf="!step.displayNameOutput && !step.output">{{ { key: 'Administration::WorkflowTracking:Unavailable', defaultValue: 'Unavailable' } | abpLocalization }}</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+        <aside class="audit-note">{{ { key: 'Administration::WorkflowAdmin:LegacyLimitations', defaultValue: 'This panel shows legacy workflow tasks. Due dates and configured lead times are not calculated SLA measurements. Blocked is shown only when explicitly recorded.' } | abpLocalization }}</aside>
+      </ng-container>
+    </section>
+  </div>
+</main>
+
+<ng-template #statusLabel let-item>
+  <ng-container [ngSwitch]="item.status">
+    <ng-container *ngSwitchCase="taskStatus.Pending">{{ { key: 'Administration::WorkflowTracking:Pending', defaultValue: 'Pending' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="taskStatus.InProgress">{{ { key: 'Administration::WorkflowTracking:InProgress', defaultValue: 'In progress' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="taskStatus.Completed">{{ { key: 'Administration::WorkflowTracking:Completed', defaultValue: 'Completed' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="taskStatus.Rejected">{{ { key: 'Administration::WorkflowTracking:Rejected', defaultValue: 'Rejected' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="taskStatus.Cancelled">{{ { key: 'Administration::WorkflowTracking:Cancelled', defaultValue: 'Cancelled' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="taskStatus.Blocked">{{ { key: 'Administration::WorkflowTracking:Blocked', defaultValue: 'Blocked' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchDefault>{{ { key: 'Administration::WorkflowTracking:Unknown', defaultValue: 'Unknown' } | abpLocalization }}</ng-container>
+  </ng-container><ng-container *ngIf="(item.status === taskStatus.Pending || item.status === taskStatus.InProgress) && tone(item) === 'danger'"> · {{ { key: 'Administration::WorkflowTracking:Overdue', defaultValue: 'Overdue' } | abpLocalization }}</ng-container>
+</ng-template>
+
+<ng-template #instanceStatusLabel let-run>
+  <ng-container [ngSwitch]="run.status">
+    <ng-container *ngSwitchCase="instanceStatus.Pending">{{ { key: 'Administration::WorkflowTracking:Pending', defaultValue: 'Pending' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="instanceStatus.InProgress">{{ { key: 'Administration::WorkflowTracking:InProgress', defaultValue: 'In progress' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="instanceStatus.Completed">{{ { key: 'Administration::WorkflowTracking:Completed', defaultValue: 'Completed' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="instanceStatus.Rejected">{{ { key: 'Administration::WorkflowTracking:Rejected', defaultValue: 'Rejected' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchCase="instanceStatus.Cancelled">{{ { key: 'Administration::WorkflowTracking:Cancelled', defaultValue: 'Cancelled' } | abpLocalization }}</ng-container>
+    <ng-container *ngSwitchDefault>{{ { key: 'Administration::WorkflowTracking:Unknown', defaultValue: 'Unknown' } | abpLocalization }}</ng-container>
+  </ng-container>
+</ng-template>

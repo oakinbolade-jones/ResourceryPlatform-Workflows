@@ -31,6 +31,13 @@ public class PublishRequestDocumentsBackgroundJob(
             return;
         }
 
+        // Legacy status is client-controlled and is not authority to publish correspondence.
+        if (request.RequestType == RequestType.IncommingCorrespondence)
+        {
+            _logger.LogWarning("Skipping legacy publication for incoming correspondence {RequestId}.", request.Id);
+            return;
+        }
+
         if (request.RequestStatus != RequestStatus.Completed)
         {
             _logger.LogInformation(

@@ -1,1 +1,53 @@
-<p>incoming correspondence works!</p>
+<main class="container py-4 py-lg-5">
+	<header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+		<div><p class="text-success text-uppercase fw-semibold small mb-1">SmartServe</p>
+			<h1 class="h3 fw-bold">{{ t('Title', 'My incoming correspondence') }}</h1>
+			<p class="text-muted mb-0">{{ t('CreatorOnly', 'Only correspondence you created in your current tenant is shown.') }}</p>
+		</div>
+		<a class="btn btn-success" routerLink="/request">{{ t('NewRequest', 'New request') }}</a>
+	</header>
+	<div class="alert alert-info">{{ t('PilotNotice', 'A submitted record is not proof of review or delivery. Attachments and workflow actions are not yet available.') }}</div>
+	<div class="row g-4">
+		<section class="col-12 col-xl-7" [attr.aria-label]="t('Records', 'Correspondence records')">
+			<div class="bg-white border rounded p-3 p-md-4">
+				<div *ngIf="loading" role="status">{{ t('Loading', 'Loading…') }}</div>
+				<div *ngIf="listError" role="alert" class="alert alert-danger">{{ t('LoadError', 'Unable to load correspondence.') }} <button type="button" class="btn btn-sm btn-outline-danger" (click)="load(page?.skipCount || 0)">{{ t('Retry', 'Retry') }}</button></div>
+				<ng-container *ngIf="!loading && !listError && page as result">
+					<p *ngIf="!result.items.length" class="text-muted mb-0">{{ t('Empty', 'No correspondence found.') }}</p>
+					<div class="list-group list-group-flush">
+						<button *ngFor="let item of result.items" type="button" class="list-group-item list-group-item-action py-3" [class.active]="selected?.id === item.id" (click)="select(item)">
+							<span class="d-block fw-semibold">{{ item.title }}</span>
+							<small>{{ item.creationTime | date:'medium' }}</small>
+						</button>
+					</div>
+					<div class="d-flex gap-2 mt-3" *ngIf="result.skipCount || result.hasMore">
+						<button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="result.skipCount === 0" (click)="load(result.skipCount - 50)">{{ t('Previous', 'Previous') }}</button>
+						<button type="button" class="btn btn-outline-success btn-sm" [disabled]="!result.hasMore || result.skipCount >= 10000" (click)="load(result.skipCount + 50)">{{ t('Next', 'Next') }}</button>
+					</div>
+					<p *ngIf="result.hasMore && result.skipCount >= 10000" class="small text-muted mt-2">{{ t('PageLimit', 'The listing limit has been reached.') }}</p>
+				</ng-container>
+			</div>
+		</section>
+		<section class="col-12 col-xl-5" [attr.aria-label]="t('Details', 'Correspondence details')">
+			<div class="bg-white border rounded p-3 p-md-4">
+				<p *ngIf="!selected" class="text-muted mb-0">{{ t('Select', 'Select a record to see its recorded instructions.') }}</p>
+				<ng-container *ngIf="selected as item">
+					<h2 class="h5">{{ item.title }}</h2>
+					<p class="small text-muted">{{ t('Reference', 'Reference') }}: {{ item.requestId }}</p>
+					<div *ngIf="loadingDetails" role="status">{{ t('Loading', 'Loading…') }}</div>
+					<div *ngIf="detailsError" role="alert" class="alert alert-danger">{{ t('DetailsError', 'Unable to load details.') }} <button type="button" class="btn btn-sm btn-outline-danger" (click)="select(item)">{{ t('Retry', 'Retry') }}</button></div>
+					<ng-container *ngIf="details as data">
+						<h3 class="h6 mt-4">{{ t('Instructions', 'Recorded instructions') }}</h3>
+						<p *ngIf="!data.minutes.length" class="text-muted">{{ t('NoInstructions', 'No recorded instructions.') }}</p>
+						<ul class="list-unstyled"><li *ngFor="let minute of data.minutes" class="border-start border-success border-3 ps-3 mb-3 minute-text">{{ minute.text }}</li></ul>
+						<div class="d-flex gap-2" *ngIf="data.skipCount || data.hasMore">
+							<button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="!data.skipCount" (click)="select(item, data.skipCount - 50)">{{ t('Previous', 'Previous') }}</button>
+							<button type="button" class="btn btn-outline-success btn-sm" [disabled]="!data.hasMore || data.skipCount >= 10000" (click)="select(item, data.skipCount + 50)">{{ t('Next', 'Next') }}</button>
+						</div>
+						<p *ngIf="data.hasMore && data.skipCount >= 10000" class="small text-muted mt-2">{{ t('PageLimit', 'The listing limit has been reached.') }}</p>
+					</ng-container>
+				</ng-container>
+			</div>
+		</section>
+	</div>
+</main>

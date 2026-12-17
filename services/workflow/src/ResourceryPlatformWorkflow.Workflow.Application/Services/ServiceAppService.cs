@@ -10,7 +10,7 @@ using Volo.Abp.Domain.Repositories;
 
 namespace ResourceryPlatformWorkflow.Workflow.Services;
 
-[Authorize(WorkflowPermissions.Services.Default)]
+//[Authorize(WorkflowPermissions.Services.Default)]
 public class ServiceAppService(
     IRepository<Service, Guid> serviceRepository,
     ServiceManager serviceManager
@@ -33,7 +33,7 @@ public class ServiceAppService(
         return entities.Select(Map).ToList();
     }
 
-    [Authorize(WorkflowPermissions.Services.Create)]
+    //[Authorize(WorkflowPermissions.Services.Create)]
     public async Task<ServiceDto> CreateAsync(CreateUpdateServiceDto input)
     {
         Check.NotNull(input, nameof(input));
@@ -51,7 +51,7 @@ public class ServiceAppService(
         return await MapAsync(entity);
     }
 
-    [Authorize(WorkflowPermissions.Services.Update)]
+    //[Authorize(WorkflowPermissions.Services.Update)]
     public async Task<ServiceDto> UpdateAsync(Guid id, CreateUpdateServiceDto input)
     {
         Check.NotNull(input, nameof(input));
@@ -69,7 +69,7 @@ public class ServiceAppService(
         return await MapAsync(entity);
     }
 
-    [Authorize(WorkflowPermissions.Services.Delete)]
+    //[Authorize(WorkflowPermissions.Services.Delete)]
     public async Task DeleteAsync(Guid id)
     {
         await _serviceManager.DeleteAsync(id);

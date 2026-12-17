@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Volo.Abp.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ResourceryPlatformWorkflow.Workflow.Permissions;
 using Volo.Abp;
 
 namespace ResourceryPlatformWorkflow.Workflow.ServiceWorkflows;
@@ -25,6 +28,20 @@ public class ServiceWorkflowTaskController(IServiceWorkflowTaskAppService appSer
     public async Task<List<ServiceWorkflowTaskDto>> GetListAsync()
     {
         return await _appService.GetListAsync();
+    }
+
+    [Authorize(WorkflowPermissions.ServiceWorkflowTasks.Default)]
+    [HttpGet("my-tasks")]
+    public async Task<List<ServiceWorkflowTaskDto>> GetMyTasksAsync()
+    {
+        return await _appService.GetMyTasksAsync();
+    }
+
+    [Authorize(WorkflowPermissions.ServiceWorkflowTasks.Update)]
+    [HttpGet("dashboard")]
+    public Task<PagedResultDto<ServiceWorkflowTaskDto>> GetDashboardTasksAsync(int skipCount = 0, int maxResultCount = 100, Guid? serviceWorkflowInstanceId = null)
+    {
+        return _appService.GetDashboardTasksAsync(skipCount, maxResultCount, serviceWorkflowInstanceId);
     }
 
     [HttpPost]
